@@ -5,8 +5,9 @@
 .DESCRIPTION
     Appele par deux hooks Claude Code, installes par install-dev-recap.ps1 :
 
-      Stop        -> -Mode journal   (a chaque reponse terminee)
-      SessionEnd  -> -Mode finish    (quand la session se termine)
+      Stop         -> -Mode journal  (a chaque reponse terminee)
+      SessionEnd   -> -Mode finish   (quand la session se termine)
+      SessionStart -> -Mode prime    (au demarrage d'une session neuve)
 
     Pourquoi deux hooks et pas seulement SessionEnd : SessionEnd ne part pas
     toujours (VS Code tue brutalement, PC qui s'eteint), et il partage un
@@ -23,17 +24,23 @@
     vers Awen (POST /api/dev/recap). Serveur injoignable : le recap reste sur
     le disque et le prochain hook Stop reessaie.
 
+    Le mode prime ferme la boucle : ecrire le recap ne sert a rien si
+    personne ne le relit. Le hook SessionStart le ressort sur stdout, que
+    Claude Code injecte dans le contexte avant le premier prompt -- quelques
+    centaines de jetons, la ou un --resume renvoie toute la session passee.
+
 .PARAMETER Mode
-    journal | finish | synth | push | show
+    journal | finish | synth | push | show | prime
 
 .EXAMPLE
+    .\scripts\dev-recap.ps1 -Mode prime             # voir ce qui sera injecte
     .\scripts\dev-recap.ps1 -Mode synth -Verbose    # synthetiser maintenant
     .\scripts\dev-recap.ps1 -Mode show              # voir le recap local
     .\scripts\dev-recap.ps1 -Mode push -Verbose     # repousser vers Awen
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('journal', 'finish', 'synth', 'push', 'show')]
+    [ValidateSet('journal', 'finish', 'synth', 'push', 'show', 'prime')]
     [string] $Mode    = 'show',
     [string] $Project = '',
     [string] $Server  = $(if ($env:AWEN_SERVER) { $env:AWEN_SERVER } else { 'http://192.168.1.32:5000' }),
@@ -51,7 +58,7 @@ $ProgressPreference    = 'SilentlyContinue'
 # SessionEnd nous rappelleraient : un journal pollue, et une synthese qui en
 # relance une autre. La synthese pose cette variable, heritee par ses hooks ;
 # ici on se tait.
-if ($env:AWEN_RECAP_SYNTH -and $Mode -in @('journal', 'finish')) { exit 0 }
+if ($env:AWEN_RECAP_SYNTH -and $Mode -in @('journal', 'finish', 'prime')) { exit 0 }
 
 # --- Localisation du projet ------------------------------------------------
 
@@ -293,6 +300,59 @@ Chaque element fait moins de 90 caracteres. Ecris en francais, sans accents.
     Invoke-Push
 }
 
+# --- Mode prime : recap.json -> contexte de la session neuve ---------------
+
+function Invoke-Prime {
+    # Appele par le hook SessionStart (matcher startup|clear). Tout ce qui sort
+    # sur stdout est injecte dans le contexte avant le premier prompt : on reste
+    # court, et on se tait quand il n'y a rien a dire. Pas de reseau, pas de
+    # diffstat, aucune erreur qui remonte -- un demarrage ne doit jamais casser.
+    if (-not (Test-Path -LiteralPath $recapPath)) { return }
+
+    $recap = $null
+    try {
+        $recap = Get-Content -LiteralPath $recapPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch { return }
+    if (-not $recap) { return }
+
+    # L'age decide de la credibilite : un "next" vieux de trois semaines a sans
+    # doute ete fait ou abandonne depuis. On donne la date, Claude en tient compte.
+    $age = 'a une date inconnue'
+    try {
+        $jours = [int] ((Get-Date) - (Get-Item -LiteralPath $recapPath).LastWriteTime).TotalDays
+        $age = if ($jours -le 0) { "aujourd'hui" } elseif ($jours -eq 1) { 'hier' } else { "il y a $jours jours" }
+    } catch { }
+
+    $git = Get-GitState
+    $out = [System.Text.StringBuilder]::new()
+    [void] $out.AppendLine("# Ou on s'est arrete sur $slug (recap ecrit $age)")
+    [void] $out.AppendLine()
+    if ($recap.stopped_at) {
+        [void] $out.AppendLine([string] $recap.stopped_at)
+        [void] $out.AppendLine()
+    }
+
+    foreach ($bloc in @(
+        @{ titre = 'Fait la derniere fois';      items = $recap.done     },
+        @{ titre = 'Prochaines etapes prevues';  items = $recap.next     },
+        @{ titre = 'Points bloquants';           items = $recap.blockers }
+    )) {
+        $items = @($bloc.items | Where-Object { $_ })
+        if (-not $items.Count) { continue }
+        [void] $out.AppendLine("## $($bloc.titre)")
+        foreach ($i in $items) { [void] $out.AppendLine("- $i") }
+        [void] $out.AppendLine()
+    }
+
+    [void] $out.AppendLine("Branche $($git.branch) | $($git.dirty) fichier(s) non commite(s) | dernier commit : $($git.last_commit)")
+    [void] $out.AppendLine()
+    # Sans cette phrase, "prochaines etapes" se lit comme un ordre et la session
+    # demarre en travaillant toute seule sur une liste peut-etre perimee.
+    [void] $out.AppendLine('Ce bloc vient de la session precedente, pas de la conversation en cours : il peut etre perime. Verifie avec git et les fichiers avant de le suivre, et attends une demande avant de reprendre le travail.')
+
+    Write-Output $out.ToString()
+}
+
 # --- Envoi vers Awen ------------------------------------------------------
 
 function Invoke-Push([switch] $Quiet) {
@@ -346,5 +406,6 @@ switch ($Mode) {
     'synth'   { Invoke-Synth }
     'push'    { Invoke-Push }
     'show'    { Invoke-Show }
+    'prime'   { Invoke-Prime }
 }
 exit 0

@@ -3,11 +3,17 @@
     Installe (ou retire) les hooks de recap de fin de session Claude Code.
 
 .DESCRIPTION
-    Pose deux hooks dans <projet>\.claude\settings.json pour chaque projet
+    Pose trois hooks dans <projet>\.claude\settings.json pour chaque projet
     passe en parametre :
 
-      Stop        -> dev-recap.ps1 -Mode journal
-      SessionEnd  -> dev-recap.ps1 -Mode finish
+      Stop         -> dev-recap.ps1 -Mode journal
+      SessionEnd   -> dev-recap.ps1 -Mode finish
+      SessionStart -> dev-recap.ps1 -Mode prime   (matcher startup|clear)
+
+    Les deux premiers ecrivent le recap, le troisieme le relit : il ressort
+    recap.json sur stdout, que Claude Code injecte dans le contexte avant le
+    premier prompt. C'est ce qui rend --resume inutile -- et donc ses 14 %
+    de quota -- pour reprendre un projet la ou on l'avait laisse.
 
     Le script dev-recap.ps1 n'est PAS recopie dans chaque projet : les trois
     projets pointent vers la copie de ce depot, pour qu'une correction
@@ -45,14 +51,19 @@ if (-not $Uninstall -and -not (Test-Path -LiteralPath $ScriptPath)) {
 }
 $ScriptPath = (Resolve-Path -LiteralPath $ScriptPath -ErrorAction SilentlyContinue).Path
 
-function New-HookEntry([string] $mode, [int] $timeout) {
+function New-HookEntry([string] $mode, [int] $timeout, [string] $matcher = '') {
     $hook = [ordered]@{
         type    = 'command'
         command = 'powershell.exe'
         args    = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ScriptPath, '-Mode', $mode)
     }
     if ($timeout -gt 0) { $hook.timeout = $timeout }
-    return [ordered]@{ hooks = @($hook) }
+    $group = [ordered]@{}
+    # Sans matcher, SessionStart partirait aussi sur --resume, ou la session
+    # passee est deja dans le contexte, et a chaque compaction.
+    if ($matcher) { $group['matcher'] = $matcher }
+    $group['hooks'] = @($hook)
+    return $group
 }
 
 # Reconnaitre NOS hooks parmi d'autres, pour pouvoir les remplacer ou les
@@ -84,7 +95,17 @@ function Edit-Settings([string] $projectRoot) {
         foreach ($p in $settings.hooks.PSObject.Properties) { $hooks[$p.Name] = @($p.Value) }
     }
 
-    foreach ($evt in @('Stop', 'SessionEnd')) {
+    # Un seul endroit qui dit quel evenement appelle quel mode. SessionEnd et
+    # SessionStart partagent un budget de 1,5 s par defaut ; le timeout le
+    # releve. Les deux rendent la main tout de suite (l'un detache la synthese,
+    # l'autre lit un fichier), 10 s sont une marge, pas une attente.
+    $plan = [ordered]@{
+        'Stop'         = @{ mode = 'journal'; timeout = 0;  matcher = ''              }
+        'SessionEnd'   = @{ mode = 'finish';  timeout = 10; matcher = ''              }
+        'SessionStart' = @{ mode = 'prime';   timeout = 10; matcher = 'startup|clear' }
+    }
+
+    foreach ($evt in @($plan.Keys)) {
         $kept = @()
         if ($hooks.Contains($evt)) {
             $kept = @($hooks[$evt] | Where-Object { -not (Test-OurHook $_) })
@@ -92,11 +113,8 @@ function Edit-Settings([string] $projectRoot) {
         if ($Uninstall) {
             if ($kept.Count) { $hooks[$evt] = $kept } else { $hooks.Remove($evt) }
         } else {
-            # SessionEnd partage un budget de 1,5 s par defaut ; le timeout le
-            # releve. Le hook se contente de detacher la synthese, 10 s suffisent.
-            $timeout = if ($evt -eq 'SessionEnd') { 10 } else { 0 }
-            $mode    = if ($evt -eq 'SessionEnd') { 'finish' } else { 'journal' }
-            $hooks[$evt] = @($kept + @(New-HookEntry $mode $timeout))
+            $p = $plan[$evt]
+            $hooks[$evt] = @($kept + @(New-HookEntry $p.mode $p.timeout $p.matcher))
         }
     }
 
