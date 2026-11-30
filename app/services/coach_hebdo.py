@@ -530,7 +530,8 @@ def moment_rappel(b, maintenant=None):
 def poser_rappel(b, maintenant=None):
     """Pose (ou remet à jour) le rappel du bilan. Renvoie l'heure, ou None."""
     from . import agenda_google
-    if not agenda_google.actif():
+    if not agenda_google.actif() or (b.question and b.reponse):
+        # Déjà répondu : il a lu le bilan, rien à rappeler.
         return None
     quand = moment_rappel(b, maintenant)
     lien = "{}/coach/#bilan".format(

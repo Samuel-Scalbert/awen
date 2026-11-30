@@ -213,6 +213,9 @@ class CoachHebdoTest(unittest.TestCase):
             self.assertIn("/coach/#bilan", kw["description"])
             coach_hebdo.repondre(b, "Absent.")
             enlever.assert_called_once_with(coach_hebdo.rappel_id(b))
+            poser.reset_mock()
+            self.assertIsNone(coach_hebdo.poser_rappel(b))   # déjà répondu
+            poser.assert_not_called()
 
     def test_sans_agenda_rien_ne_part(self):
         with mock.patch.object(coach_hebdo, "_demander",
