@@ -246,15 +246,15 @@ class CollecteTest(unittest.TestCase):
         self.assertEqual(Levee.query.count(), 1)
 
     def test_les_reglages_par_defaut(self):
-        """500 k€, moins de 20 personnes, les deux sources ; une valeur
+        """10 M€, moins de 20 personnes, les deux sources ; une valeur
         illisible garde le défaut, « 0 » lève la limite."""
         with mock.patch.object(levees, "lancer"):
             c = levees.lancer_collecte(4, None, "n'importe quoi", [])
-        self.assertEqual((c.montant_max, c.equipe_max, c.sources), (500000, 19, "maddyness,bodacc"))
+        self.assertEqual((c.montant_max, c.equipe_max, c.sources), (10000000, 19, "maddyness,bodacc"))
 
     def test_le_plafond_de_montant_avant_le_registre(self):
         with mock.patch.object(levees, "fiche") as fiche:
-            retenues, ecartees = levees.collecter(4, sources=("maddyness",))
+            retenues, ecartees = levees.collecter(4, montant_max=500_000, sources=("maddyness",))
         self.assertEqual(retenues, [])
         self.assertEqual([r for _, r in ecartees], ["levée de 4.0 M€", "levée de 1.5 M€"])
         fiche.assert_not_called()                                 # aucune requête perdue
@@ -385,10 +385,11 @@ class PageTest(unittest.TestCase):
         self.client.post("/jobs/levees/collecter", data=SANS_PLAFOND)
         page = self.client.get("/jobs/levees").get_data(as_text=True)
         self.assertIn("Nuage Logiciel", page)
-        self.assertIn('value="500000" selected', page)                   # le formulaire part de 500 k€
-        # Une collecte BODACC avec les réglages par défaut : Brume Data entre,
+        self.assertIn('value="10000000" selected', page)                 # le formulaire part de 10 M€
+        # Une collecte BODACC plafonnée à 3 M€ : Brume Data entre,
         # Nuage Logiciel (4 M€) se cache, sauf à tout afficher.
-        self.client.post("/jobs/levees/collecter", data={"semaines": "2", "sources": "bodacc"})
+        self.client.post("/jobs/levees/collecter",
+                         data={"semaines": "2", "sources": "bodacc", "montant_max": "3000000"})
         page = self.client.get("/jobs/levees").get_data(as_text=True)
         self.assertIn("Brume Data", page)
         self.assertIn("montant inconnu", page)

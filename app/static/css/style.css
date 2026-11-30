@@ -1336,12 +1336,14 @@ form.cancel { justify-content: flex-start; }
   --fam-c: #b8a4ff;
   --fam-d: var(--warn);
   --fam-e: #f19cc3;
+  --fam-f: #7fd6c2;
 }
 .fam-a { --fam: var(--fam-a); }
 .fam-b { --fam: var(--fam-b); }
 .fam-c { --fam: var(--fam-c); }
 .fam-d { --fam: var(--fam-d); }
 .fam-e { --fam: var(--fam-e); }
+.fam-f { --fam: var(--fam-f); }
 
 .jw-alert {
   margin: 0 0 var(--s-4);

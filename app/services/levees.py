@@ -26,7 +26,8 @@ LES PETITES ÉQUIPES (25/11/2026)
 Samuel veut parler à des équipes de quelques personnes. Maddyness raconte
 surtout les grosses levées : sur douze semaines, 5 opérations sur 103 à
 500 k€ ou moins. D'où :
-- un plafond de montant sur Maddyness (500 k€ par défaut) ;
+- un plafond de montant sur Maddyness (10 M€ par défaut depuis le 30/11/2026 :
+  Samuel élargit aux équipes qui ont levé jusqu'à 10 M€ ; 500 k€ avant) ;
 - une seconde source, le BODACC : chaque levée laisse une annonce
   d'augmentation de capital au journal officiel. Le montant levé n'y est pas
   (le capital nominal ne dit rien de la prime d'émission) ; on garde les
@@ -64,7 +65,7 @@ DNS = "https://cloudflare-dns.com/dns-query"
 BODACC = ("https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/"
           "datasets/annonces-commerciales/records")
 IDF = ("75", "77", "78", "91", "92", "93", "94", "95")
-MONTANT_MAX = 500_000            # euros ; le réglage par défaut de la page
+MONTANT_MAX = 10_000_000         # euros ; le réglage par défaut de la page
 EQUIPE_MAX = 19                  # « moins de 20 personnes »
 SOURCES = ("maddyness", "bodacc")
 # BODACC : les activités où un dev/PO IA a sa place. Le conseil (70.22) et la

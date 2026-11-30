@@ -24,7 +24,7 @@
     </label>
     <label>Levée jusqu'à
       <select name="montant_max">
-        {% for v, lib in ((300000, '300 k€'), (500000, '500 k€'), (1000000, '1 M€'), (3000000, '3 M€'), (0, 'sans plafond')) %}
+        {% for v, lib in ((500000, '500 k€'), (1000000, '1 M€'), (3000000, '3 M€'), (5000000, '5 M€'), (10000000, '10 M€'), (0, 'sans plafond')) %}
         <option value="{{ v }}" {% if v == defaut_montant %}selected{% endif %}>{{ lib }}</option>
         {% endfor %}
       </select>

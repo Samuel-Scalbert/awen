@@ -23,14 +23,15 @@ MONTHS_FR = [None, "janvier", "février", "mars", "avril", "mai", "juin",
              "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 DAYS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
-# Les cinq familles de rôles des instructions de la tâche (version du
-# 5 octobre 2026). Libellés courts : ils vivent dans des pastilles.
+# Les familles de rôles des instructions de la tâche (version du
+# 30 novembre 2026, qui ajoute F). Libellés courts : ils vivent dans des pastilles.
 FAMILIES = {
     "A": "Cadrage produit",
     "B": "Avant-vente",
     "C": "IA appliquée",
     "D": "Qualité des données",
     "E": "Relations développeurs",
+    "F": "Builder IA",
 }
 CRITERIA = ["métier", "environnement", "apprentissage", "sens", "faisabilité"]
 _LEVELS = {"fort": 3, "forte": 3, "moyen": 2, "moyenne": 2, "faible": 1}
@@ -333,7 +334,7 @@ def _parse_offer(block, ref, today):
             company = company or named
 
     family = None
-    m = re.match(r"\s*([A-E])\b", fields.get("family", ""))
+    m = re.match(r"\s*([A-F])\b", fields.get("family", ""))
     if m:
         family = {"letter": m.group(1), "label": FAMILIES[m.group(1)]}
 
@@ -414,7 +415,7 @@ def _conclusion(text):
     m = _SPLIT_RE.search(text)
     if m:
         def counts(s):
-            return {k: int(v) for k, v in re.findall(r"\b([A-E])\s*:?\s*(\d+)", s)}
+            return {k: int(v) for k, v in re.findall(r"\b([A-F])\s*:?\s*(\d+)", s)}
         split = {"seen": counts(m.group(1)), "kept": counts(m.group(2))}
         text = text[:m.start()] + text[m.end():]
     text = re.sub(r"«?\s*Les lettres de motivation se demandent à la carte\.?\s*»?",

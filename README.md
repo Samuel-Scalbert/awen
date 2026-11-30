@@ -159,7 +159,7 @@ la page vise les petites équipes d'Île-de-France. Le bouton *Lancer la
 collecte* lit deux sources :
 
 - les récapitulatifs hebdomadaires de **Maddyness** (montant connu), avec un
-  plafond réglable, 500 k€ par défaut ;
+  plafond réglable, 10 M€ par défaut ;
 - les augmentations de capital du **BODACC** (montant inconnu) : jeunes
   entreprises du logiciel et de la donnée (NAF 58.29, 62, 63.1, six ans au
   plus), dirigées par des personnes et pas par une maison mère. Leur site est
