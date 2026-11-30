@@ -240,6 +240,10 @@ class CoachHebdoTest(unittest.TestCase):
         self.assertEqual(r.status_code, 302)
         db.session.refresh(b)
         self.assertEqual(b.reponse, "Absent.")
+        page = client.get("/coach/").get_data(as_text=True)
+        self.assertIn("Réponse reçue le", page)
+        self.assertIn("« Absent. »", page)
+        self.assertIn("Modifier ma réponse", page)
         self.assertNotIn("Une question t",
                          client.get("/").get_data(as_text=True))
 

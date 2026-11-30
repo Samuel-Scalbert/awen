@@ -30,6 +30,11 @@
 
   {% if c.bilan %}<p class="bilan-texte">{{ c.bilan }}</p>{% endif %}
   {% if c.suivi %}<p class="bilan-suivi"><strong>La semaine dernière :</strong> {{ c.suivi }}</p>{% endif %}
+  {% if precedent and precedent.reponse %}
+  <p class="bilan-utilisee"><small>Ce bilan a tenu compte de ta réponse du
+    {{ precedent.repondu_at.strftime('%d/%m') if precedent.repondu_at }} à « {{ precedent.question }} » :
+    « {{ precedent.reponse }} »</small></p>
+  {% endif %}
 
   {% if c.prochaine_seance %}
   <h4 class="bilan-titre">Pour la prochaine séance</h4>
@@ -70,12 +75,28 @@
   {% endif %}
 
   {% if bilan.question %}
-  <div class="bilan-question">
+  {# La confirmation se lit ICI, à côté de la question : le message flash
+     s'affiche en haut de page, et la page saute directement au bilan. #}
+  <div class="bilan-question {{ 'repondue' if bilan.reponse }}" id="question">
     <strong>❓ {{ bilan.question }}</strong>
+    {% if bilan.reponse %}
+    <p class="bilan-recue">✅ Réponse reçue{{ bilan.repondu_at.strftime(' le %d/%m à %Hh%M') if bilan.repondu_at }} :
+      « {{ bilan.reponse }} »</p>
+    <p class="muted"><small>Le coach la lira dans le bilan de dimanche soir,
+      et te dira ce qu'il en fait.</small></p>
+    <details>
+      <summary>Modifier ma réponse</summary>
+      <form method="post" action="{{ url_for('coach.answer_brief', bilan_id=bilan.id) }}">
+        <textarea name="reponse" rows="2">{{ bilan.reponse }}</textarea>
+        <button type="submit">Enregistrer la nouvelle réponse</button>
+      </form>
+    </details>
+    {% else %}
     <form method="post" action="{{ url_for('coach.answer_brief', bilan_id=bilan.id) }}">
-      <textarea name="reponse" rows="2" placeholder="Ta réponse, en une ligne">{{ bilan.reponse or '' }}</textarea>
-      <button type="submit">{{ 'Modifier ma réponse' if bilan.reponse else 'Répondre' }}</button>
+      <textarea name="reponse" rows="2" placeholder="Ta réponse, en une ligne" required></textarea>
+      <button type="submit">Envoyer au coach</button>
     </form>
+    {% endif %}
   </div>
   {% endif %}
 </section>

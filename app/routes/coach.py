@@ -25,8 +25,10 @@ def dashboard():
         fmt=lambda v: f"{v:g} cm")
 
     bilan = coach_hebdo.dernier()
+    precedent = (WeeklyBrief.query.filter(WeeklyBrief.semaine < bilan.semaine)
+                 .order_by(WeeklyBrief.semaine.desc()).first() if bilan else None)
     return render_template(
-        "coach.html", advice=advice, recap=recap, bilan=bilan,
+        "coach.html", advice=advice, recap=recap, bilan=bilan, precedent=precedent,
         propositions=coach_hebdo.propositions(bilan) if bilan else [],
         attendance=attendance.summary(),
         weights=weights[-8:], jumps=jumps[-8:],
@@ -55,7 +57,7 @@ def answer_brief(bilan_id):
     coach_hebdo.repondre(b, request.form.get("reponse", ""))
     flash("Réponse notée : le prochain bilan en tiendra compte."
           if b.reponse else "Réponse effacée.")
-    return redirect(url_for("coach.dashboard", _anchor="bilan"))
+    return redirect(url_for("coach.dashboard", _anchor="question"))
 
 
 @bp.route("/assiduite", methods=["POST"])

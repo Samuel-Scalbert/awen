@@ -1962,6 +1962,11 @@ ul.shop input:checked + span { text-decoration: line-through; opacity: .4; }
 .bilan-question form { display: flex; flex-direction: column; gap: var(--s-2);
                        margin-top: var(--s-2); }
 .bilan-question textarea { width: 100%; resize: vertical; }
+.bilan-question.repondue { border-color: var(--accent); }
+.bilan-recue { margin: var(--s-2) 0 .2rem; }
+.bilan-question details { margin-top: var(--s-2); }
+.bilan-question summary { cursor: pointer; color: var(--muted-strong); font-size: .9rem; }
+.bilan-utilisee { color: var(--muted-strong); margin-top: -.3rem; }
 
 /* --- Assiduité et reprise -------------------------------------------------
  *
