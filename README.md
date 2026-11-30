@@ -247,6 +247,12 @@ docker exec awen flask --app run coach-hebdo --refaire   # réécrire celui de l
 journalctl -u awen-coach-hebdo.service -n 20             # ce qu'il a dit
 ```
 
+Chaque bilan pose aussi un rappel « Awen : lis le bilan du coach » dans
+l'agenda Google « Awen » (le même que le rappel de séance), le lundi à 9 h
+(`COACH_RAPPEL_HEURE`), avec la question du coach dans sa description. Il
+disparaît dès que la question a sa réponse. `--rappel` le repose pour le
+dernier bilan.
+
 Le dimanche, il relit la semaine qui s'achève ; lancé un autre jour (serveur
 éteint dimanche, rattrapé au démarrage), la dernière semaine complète.
 

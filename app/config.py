@@ -64,6 +64,11 @@ class Config:
     # Rappel du soir quand une séance commencée dans la journée n'est pas
     # terminée (heure locale, « HH:MM »), publié dans /calendar/rappels.ics.
     RAPPEL_SEANCE_HEURE = os.getenv("RAPPEL_SEANCE_HEURE", "20:00")
+    # Le bilan du dimanche pose un rappel « lis le bilan du coach » dans le
+    # même agenda, le lundi à cette heure (services/coach_hebdo.py). AWEN_URL
+    # sert au lien de l'évènement, écrit hors de toute requête web.
+    COACH_RAPPEL_HEURE = os.getenv("COACH_RAPPEL_HEURE", "09:00")
+    AWEN_URL = os.getenv("AWEN_URL", "http://192.168.1.32:5000")
     # Ce rappel est écrit par le serveur dans un agenda Google « Awen », que
     # le téléphone synchronise sans Tailscale (services/agenda_google.py).
     # L'identifiant se lit dans Google Agenda (paramètres de l'agenda,

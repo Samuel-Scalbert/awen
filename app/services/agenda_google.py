@@ -137,21 +137,29 @@ def retirer(workout):
 # identifiant pour le bouton Annuler.
 
 
-def poser(titre, debut=None, jour=None, description=""):
+def poser(titre, debut=None, jour=None, description="", ident=None):
     """Pose un évènement dans l'agenda « Awen » et renvoie son identifiant.
 
     Avec une heure, quinze minutes à partir de `debut` : la notification de
     l'agenda sonne à l'heure dite. Avec un jour seulement, toute la journée.
+    Avec `ident`, l'évènement est retrouvable sans rien stocker, et le poser
+    une seconde fois le met à jour au lieu de le doubler.
     """
     corps = {"summary": titre, "description": description,
              "reminders": {"useDefault": True},
              "transparency": "transparent"}
+    if ident:
+        corps["id"] = ident
     if debut is not None:
         corps["start"], corps["end"] = _heure(debut), _heure(debut + DUREE)
     else:
         corps["start"] = {"date": jour.isoformat()}
         corps["end"] = {"date": (jour + timedelta(days=1)).isoformat()}
-    r = _session().post(_url(), json=corps, timeout=15)
+    s = _session()
+    r = s.post(_url(), json=corps, timeout=15)
+    if r.status_code == 409 and ident:
+        corps["status"] = "confirmed"
+        r = s.put(_url(ident), json=corps, timeout=15)
     r.raise_for_status()
     return r.json()["id"]
 

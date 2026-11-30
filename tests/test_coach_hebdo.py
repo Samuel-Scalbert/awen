@@ -191,6 +191,35 @@ class CoachHebdoTest(unittest.TestCase):
         lo = self.pe.rep_min
         self.assertEqual(len(self._stagnation([lo + 1, lo + 1, lo + 1])), 1)
 
+    # -- le rappel dans l'agenda ---------------------------------------------
+
+    def test_le_rappel_sonne_le_lundi_et_part_avec_la_reponse(self):
+        from app.services import agenda_google
+        with mock.patch.object(coach_hebdo, "_demander",
+                               return_value=self._reponse()):
+            b, _ = coach_hebdo.generer(DIMANCHE)
+        # Le lundi qui suit la semaine relue, à 9 h ; passé, dans un quart d'heure.
+        self.assertEqual(coach_hebdo.moment_rappel(b, datetime(2026, 11, 22, 20, 5)),
+                         datetime(2026, 11, 23, 9, 0))
+        self.assertEqual(coach_hebdo.moment_rappel(b, datetime(2026, 11, 23, 10, 0)),
+                         datetime(2026, 11, 23, 10, 15))
+        with mock.patch.object(agenda_google, "actif", return_value=True),                 mock.patch.object(agenda_google, "poser") as poser,                 mock.patch.object(agenda_google, "enlever") as enlever:
+            coach_hebdo.poser_rappel(b, datetime(2026, 11, 22, 20, 5))
+            kw = poser.call_args.kwargs
+            self.assertEqual(kw["ident"], coach_hebdo.rappel_id(b))
+            self.assertTrue(set(kw["ident"]) <= set("abcdefghijklmnopqrstuv0123456789"))
+            self.assertEqual(kw["debut"], datetime(2026, 11, 23, 9, 0))
+            self.assertIn("Mercredi, absent ou séance sautée ?", kw["description"])
+            self.assertIn("/coach/#bilan", kw["description"])
+            coach_hebdo.repondre(b, "Absent.")
+            enlever.assert_called_once_with(coach_hebdo.rappel_id(b))
+
+    def test_sans_agenda_rien_ne_part(self):
+        with mock.patch.object(coach_hebdo, "_demander",
+                               return_value=self._reponse()):
+            b, _ = coach_hebdo.generer(DIMANCHE)
+        self.assertIsNone(coach_hebdo.poser_rappel(b))
+
     # -- les pages ----------------------------------------------------------
 
     def test_pages(self):

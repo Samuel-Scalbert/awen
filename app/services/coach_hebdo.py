@@ -27,6 +27,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import click
+from flask import current_app
 from flask.cli import with_appcontext
 
 from ..models import (BodyWeight, CoachDecision, ExerciseNote, JumpTest,
@@ -497,14 +498,83 @@ def repondre(b, texte):
     b.reponse = _texte(texte, 1000) or None
     b.repondu_at = datetime.now() if b.reponse else None
     db.session.commit()
+    if b.reponse:
+        # Il a lu le bilan : le rappel n'a plus de raison de sonner.
+        retirer_rappel(b)
+
+
+# --------------------------------------------------------------------------
+# Le rappel dans l'agenda Google « Awen »
+#
+# Le bilan s'écrit le dimanche soir ; personne ne va le chercher s'il ne sait
+# pas qu'il existe. Un évènement « lis le bilan du coach » le lundi matin,
+# avec la question du coach dans sa description, fait sonner le téléphone.
+# Il disparaît dès que la question a sa réponse.
+
+def rappel_id(b):
+    """Retrouvable sans rien stocker ; Google n'accepte que a à v et 0 à 9."""
+    return "bilan{:%Y%m%d}{}".format(b.semaine, b.id)
+
+
+def moment_rappel(b, maintenant=None):
+    """Le lundi qui suit la semaine relue, à COACH_RAPPEL_HEURE. Passé cette
+    heure (bilan rattrapé le lundi, ou relancé à la main), dans un quart
+    d'heure."""
+    maintenant = maintenant or datetime.now()
+    h, m = (int(x) for x in
+            (current_app.config.get("COACH_RAPPEL_HEURE") or "09:00").split(":"))
+    lundi = datetime.combine(b.semaine + timedelta(days=7), time(h, m))
+    return lundi if lundi > maintenant else maintenant + timedelta(minutes=15)
+
+
+def poser_rappel(b, maintenant=None):
+    """Pose (ou remet à jour) le rappel du bilan. Renvoie l'heure, ou None."""
+    from . import agenda_google
+    if not agenda_google.actif():
+        return None
+    quand = moment_rappel(b, maintenant)
+    lien = "{}/coach/#bilan".format(
+        (current_app.config.get("AWEN_URL") or "").rstrip("/"))
+    if b.question and not b.reponse:
+        description = ("Le coach te pose une question : « {} ». Réponds sur "
+                       "la page Coach : {}").format(b.question, lien)
+    else:
+        description = "Le bilan de ta semaine t'attend : {}".format(lien)
+    try:
+        agenda_google.poser("Awen : lis le bilan du coach", debut=quand,
+                            description=description, ident=rappel_id(b))
+    except Exception as exc:                 # réseau, clé, droits…
+        current_app.logger.warning("rappel du bilan : %s", exc)
+        return None
+    return quand
+
+
+def retirer_rappel(b):
+    from . import agenda_google
+    if not agenda_google.actif():
+        return
+    try:
+        agenda_google.enlever(rappel_id(b))
+    except Exception as exc:
+        current_app.logger.warning("rappel du bilan : %s", exc)
 
 
 @click.command("coach-hebdo")
 @click.option("--refaire", is_flag=True,
               help="Réécrire le bilan même s'il existe déjà.")
+@click.option("--rappel", is_flag=True,
+              help="Seulement (re)poser le rappel du dernier bilan dans l'agenda.")
 @with_appcontext
-def commande(refaire):
+def commande(refaire, rappel):
     """Écrit le bilan du dimanche (lancé par le timer du serveur)."""
+    if rappel:
+        b = WeeklyBrief.query.order_by(WeeklyBrief.semaine.desc()).first()
+        if b is None:
+            raise click.ClickException("Aucun bilan à rappeler.")
+        quand = poser_rappel(b)
+        click.echo("Rappel posé le {:%d/%m à %Hh%M}.".format(quand) if quand
+                   else "Rappel non posé (agenda Google absent ou injoignable).")
+        return
     try:
         b, cree = generer(refaire=refaire)
     except CoachHebdoErreur as e:
@@ -519,3 +589,6 @@ def commande(refaire):
     else:
         click.echo("Claude indisponible ({}) : bilan des règles seules."
                    .format(b.erreur))
+    quand = poser_rappel(b)
+    if quand:
+        click.echo("Rappel dans l'agenda le {:%d/%m à %Hh%M}.".format(quand))
