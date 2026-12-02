@@ -2,7 +2,7 @@
 from flask import Blueprint, render_template
 
 from ..models import db, ExerciseNote, ProgramExercise
-from ..services import charts
+from ..services import charts, objectif
 from ..services.stats import (FOCUS_COLORS, exercise_detail, exercise_rows,
                               overview)
 
@@ -39,6 +39,13 @@ def dashboard():
                            focus_colors=FOCUS_COLORS)
 
 
+@bp.route("/poids")
+def weights():
+    """L'historique des poids : un graphique par exercice."""
+    return render_template("stats_poids.html",
+                           groupes=objectif.tous_les_graphiques())
+
+
 @bp.route("/exercice/<int:pe_id>")
 def exercise_stats(pe_id):
     pe = db.get_or_404(ProgramExercise, pe_id)
@@ -47,9 +54,8 @@ def exercise_stats(pe_id):
              in ExerciseNote.query.filter_by(program_exercise_id=pe.id)
              if (n.text or "").strip()}
 
-    weight_chart = charts.line_chart(
-        [(h["date"].strftime("%d/%m"), h["weight"]) for h in history],
-        fmt=lambda v: f"{v:g} kg")
+    pts = objectif.points(pe)
+    weight_chart = objectif.graphique(pe, pts)
     e1rm_chart = charts.line_chart(
         [(h["date"].strftime("%d/%m"), h["best_e1rm"] or 0) for h in history],
         fmt=lambda v: f"{v:g} kg")
@@ -61,10 +67,11 @@ def exercise_stats(pe_id):
     # programmée aujourd'hui (celle qu'affiche la grande tuile), et non à
     # celle de la dernière séance : sinon le chiffre contredit le titre.
     first = history[0]["weight"] if history else 0
-    gain = (pe.weight_kg or 0) - first
+    gain = round((pe.weight_kg or 0) - first, 1)
     gain_pct = round(100 * gain / first) if first else 0
 
     return render_template("stats_exercise.html", pe=pe, history=history,
                            notes=notes, kg=_kg, gain=gain, gain_pct=gain_pct,
+                           points={p["workout_id"]: p for p in pts},
                            weight_chart=weight_chart, e1rm_chart=e1rm_chart,
                            volume_chart=volume_chart)

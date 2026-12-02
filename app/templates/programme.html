@@ -30,7 +30,8 @@ plus à rien.</p>
 cran de la machine à la fin de la séance, et tu repars du bas de la
 fourchette. Surperformance (trois reps au-dessus partout) : deux crans. Toutes
 les séries sous le minimum : un cran de moins. Une reprise ne touche jamais
-aux charges.</p>
+aux charges. Un exercice bloqué 🔒 ne monte plus, quoi que tu fasses, jusqu'à
+ce que tu lèves le blocage.</p>
 
 <h3 class="section-title">Charges et machines</h3>
 <p class="muted">Les charges sont en kilos, sur les crans de chaque machine :
@@ -64,7 +65,9 @@ machine.</small></p>
             <button class="btn-ghost small" type="submit" title="Descendre"
                     {{ 'disabled' if loop.last }}>↓</button></form>
         </td>
-        <td>{{ pe.name }}{% if pe.notes %}<br><small class="muted">{{ pe.notes }}</small>{% endif %}</td>
+        <td>{{ pe.name }}{% if pe.notes %}<br><small class="muted">{{ pe.notes }}</small>{% endif %}
+          {% if pe.blocage %}<br><small>🔒 {{ pe.blocage }}</small>
+          <button class="btn-ghost small" form="libere{{ pe.id }}" type="submit">Lever le blocage</button>{% endif %}</td>
         <td><input form="pe{{ pe.id }}" name="sets" type="number" min="1" max="10"
                    value="{{ pe.sets }}" aria-label="Séries pour {{ pe.name }}"></td>
         <td><input form="pe{{ pe.id }}" name="rep_min" type="number" min="1" max="99"
@@ -99,6 +102,10 @@ machine.</small></p>
       action="{{ url_for('workout.update_programme') }}">
   <input type="hidden" name="id" value="{{ pe.id }}">
 </form>
+{% if pe.blocage %}
+<form id="libere{{ pe.id }}" method="post" style="display:none"
+      action="{{ url_for('workout.blocage', pe_id=pe.id) }}"></form>
+{% endif %}
 {% endfor %}
 {% endmacro %}
 

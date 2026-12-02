@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% import "_charts.html" as chart %}
 {% block title %}Coach | Awen{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -7,6 +6,7 @@
   <p class="sub">Ce que tes données disent, et ce que je propose d'y changer.
     Chaque conseil vient d'une règle explicite — tu peux l'appliquer ou l'ignorer.</p>
   <div class="page-links">
+    <a href="{{ url_for('stats.weights') }}">📈 Historique des poids</a>
     <a href="{{ url_for('stats.dashboard') }}">📊 Statistiques</a>
     <a href="{{ url_for('workout.programme') }}">📋 Programme</a>
   </div>
@@ -32,7 +32,7 @@
   {% if c.suivi %}<p class="bilan-suivi"><strong>La semaine dernière :</strong> {{ c.suivi }}</p>{% endif %}
   {% if precedent and precedent.reponse %}
   <p class="bilan-utilisee"><small>Ce bilan a tenu compte de ta réponse du
-    {{ precedent.repondu_at.strftime('%d/%m') if precedent.repondu_at }} à « {{ precedent.question }} » :
+    {{ precedent.repondu_at.strftime('%d/%m') if precedent.repondu_at }} à la question du {{ precedent.created_at.strftime('%d/%m') }}, « {{ precedent.question }} » :
     « {{ precedent.reponse }} »</small></p>
   {% endif %}
 
@@ -43,19 +43,17 @@
   </ol>
   {% endif %}
 
+  {# Une proposition appliquée n'a plus rien à faire ici : le journal la garde. #}
   {% if propositions %}
   <h4 class="bilan-titre">Charges proposées</h4>
   <ul class="advice-list">
     {% for p in propositions %}
-    <li class="advice info">
+    <li class="advice info" data-exercice="{{ p.exercise.id }}">
       <span class="advice-icon">🎯</span>
       <div class="advice-body">
         <strong>{{ p.exercise.name }}</strong>
         <p>{{ p.raison }}</p>
-        {% if p.faite %}
-        <p class="muted"><small>Déjà à {{ p.new_weight|charge(p.exercise) }}.</small></p>
-        {% else %}
-        <form method="post" action="{{ url_for('coach.apply') }}">
+        <form method="post" action="{{ url_for('coach.apply') }}" data-sur-place="conseil">
           <input type="hidden" name="exercise_id" value="{{ p.exercise.id }}">
           <input type="hidden" name="new_weight" value="{{ p.new_weight }}">
           <input type="hidden" name="reason" value="Bilan du dimanche — {{ p.raison }}">
@@ -63,7 +61,6 @@
           <button type="submit">Appliquer : {{ p.exercise.weight_kg|charge(p.exercise) }}
             → {{ p.new_weight|charge(p.exercise) }}</button>
         </form>
-        {% endif %}
       </div>
     </li>
     {% endfor %}
@@ -78,6 +75,7 @@
   {# La confirmation se lit ICI, à côté de la question : le message flash
      s'affiche en haut de page, et la page saute directement au bilan. #}
   <div class="bilan-question {{ 'repondue' if bilan.reponse }}" id="question">
+    <p class="bilan-date">Question du {{ bilan.created_at.strftime('%d/%m/%Y') }}</p>
     <strong>❓ {{ bilan.question }}</strong>
     {% if bilan.reponse %}
     <p class="bilan-recue">✅ Réponse reçue{{ bilan.repondu_at.strftime(' le %d/%m à %Hh%M') if bilan.repondu_at }} :
@@ -127,23 +125,19 @@
 {% endif %}
 <ul class="advice-list">
   {% for a in advice %}
-  <li class="advice {{ a.level }}">
+  <li class="advice {{ a.level }}"{% if a.action == 'set_weight' %} data-exercice="{{ a.exercise.id }}"{% endif %}>
     <span class="advice-icon">{{ a.icon }}</span>
     <div class="advice-body">
       <strong>{{ a.title }}</strong>
       <p>{{ a.detail }}</p>
       {% if a.action == 'set_weight' %}
-      <form method="post" action="{{ url_for('coach.apply') }}">
+      <form method="post" action="{{ url_for('coach.apply') }}" data-sur-place="conseil">
         <input type="hidden" name="exercise_id" value="{{ a.exercise.id }}">
         <input type="hidden" name="new_weight" value="{{ a.new_weight }}">
         <input type="hidden" name="reason" value="{{ a.title }} — {{ a.detail }}">
         <button type="submit">Appliquer : {{ a.exercise.weight_kg|charge(a.exercise) }}
           → {{ a.new_weight|charge(a.exercise) }}</button>
       </form>
-      {% elif a.action == 'weight' %}
-      <p class="muted"><small>Formulaire de pesée juste en dessous.</small></p>
-      {% elif a.action == 'jump' %}
-      <p class="muted"><small>Formulaire de test de détente juste en dessous.</small></p>
       {% endif %}
     </div>
   </li>
@@ -158,7 +152,7 @@
 {% if not attendance.missed %}
 <p class="muted">Aucune séance manquée. 👌</p>
 {% else %}
-<ul class="stats">
+<ul class="stats" id="assiduite-chiffres">
   <li><span>Ratées</span><strong>{{ attendance.rate }}</strong></li>
   <li><span>Absences</span><strong>{{ attendance.absent }}</strong></li>
   <li><span>À qualifier</span><strong>{{ attendance.todo }}</strong></li>
@@ -170,7 +164,7 @@
     <tbody>
       {# Déjà trié par attendance.summary() : les non qualifiées d'abord. #}
       {% for m in attendance.missed %}
-      <tr class="miss {{ m.kind or 'todo' }}">
+      <tr class="miss {{ m.kind or 'todo' }}" data-jour="{{ m.date.isoformat() }}">
         <td>{{ m.date.strftime('%a %d/%m/%Y') }}</td>
         <td>
           {% if m.kind == 'absent' %}<span class="tag absent">🏖️ Absent</span>
@@ -179,21 +173,21 @@
         </td>
         <td class="miss-actions">
           {% if m.kind != 'absent' %}
-          <form method="post" action="{{ url_for('coach.qualify_missed') }}">
+          <form method="post" action="{{ url_for('coach.qualify_missed') }}" data-sur-place="assiduite">
             <input type="hidden" name="date" value="{{ m.date.isoformat() }}">
             <input type="hidden" name="kind" value="absent">
             <button type="submit">🏖️ Je n'étais pas là</button>
           </form>
           {% endif %}
           {% if m.kind != 'rate' %}
-          <form method="post" action="{{ url_for('coach.qualify_missed') }}">
+          <form method="post" action="{{ url_for('coach.qualify_missed') }}" data-sur-place="assiduite">
             <input type="hidden" name="date" value="{{ m.date.isoformat() }}">
             <input type="hidden" name="kind" value="rate">
             <button type="submit">❌ Je l'ai sautée</button>
           </form>
           {% endif %}
           {% if m.kind %}
-          <form method="post" action="{{ url_for('coach.qualify_missed') }}">
+          <form method="post" action="{{ url_for('coach.qualify_missed') }}" data-sur-place="assiduite">
             <input type="hidden" name="date" value="{{ m.date.isoformat() }}">
             <input type="hidden" name="kind" value="clear">
             <button type="submit" class="ghost">Annuler</button>
@@ -207,52 +201,6 @@
 </div>
 {% endif %}
 
-<h3 class="section-title">Poids de corps</h3>
-<p class="muted">Une pesée par semaine, le matin à jeun, même jour même heure.
-  C'est ce qui permet de distinguer un problème de programme d'un problème
-  d'assiette.</p>
-<form class="form-grid" method="post" action="{{ url_for('coach.log_weight') }}">
-  <label class="field"><span>Date</span>
-    <input type="date" name="date" value="{{ today }}"></label>
-  <label class="field"><span>Poids (kg)</span>
-    <input name="weight_kg" type="number" step="0.1" min="30" max="200"
-           placeholder="64,5" required></label>
-  <label class="field field-wide"><span>Note (facultatif)</span>
-    <input name="note" placeholder="Après une semaine chargée…"></label>
-  <div class="full"><button type="submit">Enregistrer la pesée</button></div>
-</form>
-{{ chart.line(weight_chart, "Poids de corps") }}
-{% if weights %}
-<div class="table-wrap">
-  <table>
-    <thead><tr><th>Date</th><th>Poids</th><th>Note</th></tr></thead>
-    <tbody>
-      {% for w in weights|reverse %}
-      <tr><td>{{ w.date.strftime('%d/%m/%Y') }}</td>
-          <td><strong>{{ '%g'|format(w.weight_kg) }} kg</strong></td>
-          <td class="muted">{{ w.note or '—' }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endif %}
-
-<h3 class="section-title">Détente verticale</h3>
-<p class="muted">Le test qui mesure ton objectif volley. Dos au mur, bras tendu :
-  marque la hauteur atteinte debout, puis la plus haute touchée en saut — la
-  détente est la différence. Un test toutes les 4 semaines suffit.</p>
-<form class="form-grid" method="post" action="{{ url_for('coach.log_jump') }}">
-  <label class="field"><span>Date</span>
-    <input type="date" name="date" value="{{ today }}"></label>
-  <label class="field"><span>Détente (cm)</span>
-    <input name="height_cm" type="number" step="0.5" min="10" max="150"
-           placeholder="55" required></label>
-  <label class="field field-wide"><span>Note (facultatif)</span>
-    <input name="note" placeholder="Avec élan / sans élan…"></label>
-  <div class="full"><button type="submit">Enregistrer le test</button></div>
-</form>
-{{ chart.line(jump_chart, "Détente verticale") }}
-
 {% if decisions %}
 <h3 class="section-title">Journal des décisions</h3>
 <p class="muted">Toute charge modifiée automatiquement est tracée ici, avec sa
@@ -260,13 +208,15 @@
   laquelle on ne peut pas se fier.</p>
 <div class="table-wrap">
   <table>
-    <thead><tr><th>Quand</th><th>Changement</th><th>Pourquoi</th></tr></thead>
+    <thead><tr><th>Quand</th><th>Exercice</th><th>Choix</th><th>Changement</th><th>Pourquoi</th></tr></thead>
     <tbody>
       {% for d in decisions %}
       <tr>
         <td>{{ d.created_at.strftime('%d/%m %H:%M') }}</td>
-        <td>{% if d.old_weight is not none %}{{ '%g'|format(d.old_weight) }}
-            → <strong>{{ '%g'|format(d.new_weight) }} kg</strong>{% else %}—{% endif %}</td>
+        <td>{{ d.program_exercise.name if d.program_exercise else '—' }}</td>
+        <td><span class="qui {{ 'coach' if d.kind in du_coach }}">{{ 'Coach' if d.kind in du_coach else 'Toi' }}</span></td>
+        <td>{% if d.old_weight is not none %}{{ d.old_weight|charge(d.program_exercise) }}
+            → <strong>{{ d.new_weight|charge(d.program_exercise) }}</strong>{% else %}—{% endif %}</td>
         <td class="muted">{{ d.reason }}</td>
       </tr>
       {% endfor %}
@@ -274,4 +224,6 @@
   </table>
 </div>
 {% endif %}
+<p class="coach-etat" id="coach-etat" role="status" hidden></p>
+<script src="{{ url_for('static', filename='js/coach.js') }}"></script>
 {% endblock %}

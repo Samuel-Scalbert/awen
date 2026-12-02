@@ -13,13 +13,14 @@ Gravité des observations :
   good   — ça marche, on le dit aussi
 """
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 
-from ..models import (BodyWeight, CoachDecision, ExerciseNote, ExerciseSet,
-                      JumpTest, ProgramExercise, Workout, db)
+from ..models import (CoachDecision, ExerciseNote, ExerciseSet,
+                      ProgramExercise, Workout, db)
 from . import attendance
 from .charges import label, snap
-from .progression import REPRISE, TRAINING_WEEKDAYS, working_sets
+from .progression import (DU_COACH, REPRISE, TRAINING_WEEKDAYS, durcit,
+                          working_sets)
 
 # Seuils regroupés ici pour être discutables d'un coup d'œil, plutôt que
 # disséminés au fil des règles.
@@ -27,8 +28,6 @@ RANGE_MIN_RATIO = 50   # % de séries dans la fourchette sous lequel la charge e
 STALL_SESSIONS = 3     # séances à charge identique avant de parler de stagnation
 DELOAD_RATIO = 0.9     # -10 % pour casser un plateau
 EASY_RIR = 3           # RIR >= 3 : trop de réserve, c'est trop léger
-JUMP_TEST_DAYS = 28    # au-delà, le test de détente est à refaire
-WEIGH_IN_DAYS = 10     # au-delà, la pesée est trop ancienne pour juger
 MISSED_ALERT = 2       # séances ratées d'affilée avant de relancer
 MISSED_LONG = 4        # au-delà, l'arrêt a vraiment coûté quelque chose
 PAIN_DAYS = 45         # au-delà, une douleur notée n'est plus d'actualité
@@ -60,6 +59,7 @@ def _sessions_of(pe, completed):
             "reps": [x.reps or 0 for x in ws],
             "rir": min(rirs) if rirs else None,   # la série la plus dure
             "sets": by_workout[wid],
+            "workout_id": wid,
         })
     return out
 
@@ -152,85 +152,6 @@ def _pain_advice(today, advice):
         })
 
 
-def _bodyweight_advice(today, advice):
-    weights = BodyWeight.query.order_by(BodyWeight.date).all()
-    if not weights:
-        advice.append({
-            "level": "warn", "icon": "⚖️", "title": "Aucune pesée enregistrée",
-            "detail": "Sans ton poids, impossible de dire si une stagnation vient "
-                      "du programme ou de l'alimentation. Une pesée par semaine "
-                      "suffit, le matin à jeun.",
-            "action": "weight",
-        })
-        return
-
-    last = weights[-1]
-    if (today - last.date).days > WEIGH_IN_DAYS:
-        advice.append({
-            "level": "warn", "icon": "⚖️",
-            "title": f"Dernière pesée il y a {(today - last.date).days} jours",
-            "detail": "Repèse-toi pour que le coach puisse relier tes charges à "
-                      "ta prise de masse.",
-            "action": "weight",
-        })
-
-    recent = [w for w in weights if (today - w.date).days <= 21]
-    if len(recent) < 2:
-        return
-    delta = recent[-1].weight_kg - recent[0].weight_kg
-    span = max((recent[-1].date - recent[0].date).days, 1)
-    per_month = delta * 30 / span
-    if per_month < 0.2:
-        advice.append({
-            "level": "alert", "icon": "🍚",
-            "title": f"Poids quasi stable ({delta:+.1f} kg en {span} j)",
-            "detail": "En prise de masse, on vise +0,5 à 1 kg/mois. Si tes charges "
-                      "stagnent aussi, le problème est dans l'assiette et pas dans "
-                      "le programme : ajoute 200 kcal par jour.",
-        })
-    elif per_month > 1.5:
-        advice.append({
-            "level": "warn", "icon": "🍚",
-            "title": f"Prise rapide ({per_month:+.1f} kg/mois projeté)",
-            "detail": "Au-delà d'environ 1 kg/mois, la part de gras augmente. "
-                      "Retire 200 kcal si ça se confirme la semaine prochaine.",
-        })
-    else:
-        advice.append({
-            "level": "good", "icon": "🍚",
-            "title": f"Prise de masse dans la cible ({per_month:+.1f} kg/mois)",
-            "detail": "Continue exactement comme ça.",
-        })
-
-
-def _jump_advice(today, advice):
-    jumps = JumpTest.query.order_by(JumpTest.date).all()
-    if not jumps:
-        advice.append({
-            "level": "warn", "icon": "🏐", "title": "Détente jamais mesurée",
-            "detail": "Tu fais de la pliométrie pour sauter plus haut, mais rien "
-                      "ne le vérifie. Un test au mur donnera le point de départ.",
-            "action": "jump",
-        })
-        return
-    age = (today - jumps[-1].date).days
-    if age >= JUMP_TEST_DAYS:
-        advice.append({
-            "level": "info", "icon": "🏐",
-            "title": f"Test de détente vieux de {age} jours",
-            "detail": f"Dernière mesure : {jumps[-1].height_cm:g} cm. Refais-en "
-                      "un pour voir si la plyométrie paie.",
-            "action": "jump",
-        })
-    elif len(jumps) >= 2:
-        gain = jumps[-1].height_cm - jumps[0].height_cm
-        advice.append({
-            "level": "good" if gain > 0 else "info", "icon": "🏐",
-            "title": f"Détente : {jumps[-1].height_cm:g} cm ({gain:+.1f} cm)",
-            "detail": "Depuis ton premier test.",
-        })
-
-
 def _harder(pe):
     """Charge rendant l'exercice plus difficile.
 
@@ -255,8 +176,35 @@ def _deload(pe):
     return new if new != pe.weight_kg else _easier(pe)
 
 
+def heure_locale(d):
+    """Le journal date en UTC, les séances en heure locale."""
+    return (d.created_at.replace(tzinfo=timezone.utc).astimezone()
+            .replace(tzinfo=None))
+
+
+def deja_ajuste(pe, hist):
+    """La charge a-t-elle été changée depuis les séries qu'on juge ?
+
+    Un conseil appliqué doit disparaître : sans ça, les mêmes vieilles séries
+    le redonnaient aussitôt, un cran plus loin. Il faut une séance à la
+    nouvelle charge avant d'en reparler. Suivre la charge prise par Samuel
+    (« ta charge ») n'est pas un ajustement : c'est celle qu'on juge.
+    """
+    derniere = db.session.get(Workout, hist[-1]["workout_id"])
+    for d in CoachDecision.query.filter_by(program_exercise_id=pe.id):
+        if d.kind not in DU_COACH and d.kind != "manuel":
+            continue
+        if d.workout_id == derniere.id or heure_locale(d) > derniere.date:
+            return True
+    return False
+
+
 def _exercise_advice(pe, hist, advice):
-    """Une seule consigne par exercice : la plus urgente."""
+    """Une seule consigne par exercice : la plus urgente.
+
+    Sur un exercice bloqué (blessure), rien ne pousse à monter, et une charge
+    qui ne bouge pas n'est pas une stagnation : c'est ce qui est demandé.
+    """
     recent = hist[-STALL_SESSIONS:]
     all_sets = [s for h in recent for s in h["sets"]]
     in_range = sum(1 for s in all_sets
@@ -276,6 +224,8 @@ def _exercise_advice(pe, hist, advice):
             why = (f"{ratio} % des séries seulement dans la cible "
                    f"{pe.rep_min}-{pe.rep_max} : tu n'atteins pas le bas de la "
                    f"fourchette, la charge est trop lourde.")
+        if pe.blocage and durcit(pe, new, pe.weight_kg):
+            return
         advice.append({
             "level": "alert", "icon": "🎯",
             "title": f"{pe.name} — {'assistance' if pe.increment_kg < 0 else 'charge'} "
@@ -283,6 +233,9 @@ def _exercise_advice(pe, hist, advice):
             "detail": why, "exercise": pe, "action": "set_weight",
             "new_weight": new,
         })
+        return
+
+    if pe.blocage:
         return
 
     # Règle 2 — trop de réserve : on monte sans attendre la fin du cycle
@@ -330,6 +283,22 @@ def _exercise_advice(pe, hist, advice):
             })
 
 
+def historique_de(pe):
+    """L'historique d'un exercice qui pilote sa charge : reprises exclues."""
+    return _sessions_of(pe, {w.id: w.date.date()
+                             for w in Workout.query.filter_by(completed=True)
+                             if w.focus != REPRISE})
+
+
+def conseils(pe):
+    """Le conseil de charge du moment, s'il y en a un à donner."""
+    hist = historique_de(pe)
+    out = []
+    if hist and not deja_ajuste(pe, hist):
+        _exercise_advice(pe, hist, out)
+    return out
+
+
 def analyse():
     """Toutes les observations du moment, les plus graves d'abord."""
     today = date.today()
@@ -344,16 +313,12 @@ def analyse():
 
     _adherence_advice(completed, today, advice)
     _pain_advice(today, advice)
-    _bodyweight_advice(today, advice)
-    _jump_advice(today, advice)
 
     for pe in (ProgramExercise.query.filter(ProgramExercise.active.is_(True))
                .order_by(ProgramExercise.session_type, ProgramExercise.position)):
         if pe.block == "plyo":
             continue
-        hist = _sessions_of(pe, completed)
-        if hist:
-            _exercise_advice(pe, hist, advice)
+        advice.extend(conseils(pe))
 
     order = {"alert": 0, "warn": 1, "info": 2, "good": 3}
     advice.sort(key=lambda a: order[a["level"]])
@@ -361,9 +326,11 @@ def analyse():
 
 
 def apply_advice(pe_id, new_weight, reason):
-    """Applique un conseil et le journalise."""
+    """Applique un conseil et le journalise. None s'il ne peut pas l'être :
+    exercice inconnu, ou conseil plus dur sur un exercice bloqué (une page
+    ouverte avant le blocage garde son bouton)."""
     pe = db.session.get(ProgramExercise, pe_id)
-    if pe is None:
+    if pe is None or (pe.blocage and durcit(pe, new_weight, pe.weight_kg)):
         return None
     old = pe.weight_kg
     pe.weight_kg = new_weight

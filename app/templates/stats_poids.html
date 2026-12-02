@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "_charts.html" as chart %}
+{% block title %}Historique des poids | Awen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>📈 Historique des poids</h2>
+  <p class="sub">Chaque exercice dans le temps. Touche un point pour savoir
+    qui a choisi la charge, et pourquoi elle a baissé.</p>
+  <div class="page-links">
+    <a href="{{ url_for('workout.list_workouts') }}">← Salle</a>
+    <a href="{{ url_for('stats.dashboard') }}">📊 Statistiques</a>
+  </div>
+</div>
+{% if not groupes %}<p class="muted">Aucune charge enregistrée pour l'instant.</p>{% endif %}
+{% for st, lignes in groupes %}
+<h3 class="section-title" id="{{ st }}">{{ st|capitalize }}</h3>
+<div class="chart-grid">
+  {% for l in lignes %}
+  {{ chart.time(l.graphique, l.pe.name, l.pe.increment_kg < 0,
+                url_for('stats.exercise_stats', pe_id=l.pe.id)) }}
+  {% endfor %}
+</div>
+{% endfor %}
+<p class="muted"><small>Avant le 02/12/2026, les montées automatiques n'étaient
+pas journalisées : un choix du coach plus ancien est retrouvé en rejouant la
+règle de progression sur la séance précédente.</small></p>
+<script src="{{ url_for('static', filename='js/poids.js') }}"></script>
+{% endblock %}

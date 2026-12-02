@@ -10,6 +10,11 @@ arrondies, écart de 2 px entre barres) et couleurs de séries validées pour un
 fond sombre — voir stats.FOCUS_COLORS.
 """
 
+from datetime import date
+
+MOIS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
+        "sept.", "oct.", "nov.", "déc.")
+
 W, H = 320.0, 120.0          # viewBox commun
 PAD_L, PAD_R, PAD_T, PAD_B = 4.0, 4.0, 10.0, 16.0
 
@@ -89,4 +94,72 @@ def bar_chart(bars, fmt=lambda v: f"{v:g}"):
         "bars": out, "top": top, "top_text": fmt(top),
         "baseline": round(PAD_T + plot_h, 2),
         "width": W, "height": H,
+    }
+
+
+def _pas(etendue):
+    """Le plus petit pas rond (1, 2, 5, 10…) qui tient en quatre intervalles."""
+    for k in (1, 2, 5, 10, 20, 25, 50, 100, 200, 500):
+        if etendue <= 4 * k:
+            return k
+    return 1000
+
+
+def _reperes(debut, fin, maxi=5):
+    """Les premiers du mois entre deux dates, éclaircis s'ils sont trop ; les
+    deux dates elles-mêmes quand la période est trop courte pour en avoir
+    deux."""
+    mois, a, m = [], debut.year, debut.month
+    while True:
+        m += 1
+        if m > 12:
+            a, m = a + 1, 1
+        d = date(a, m, 1)
+        if d > fin:
+            break
+        mois.append((d, MOIS[m - 1] if m > 1 else "janv. {}".format(a)))
+    if len(mois) >= 2:
+        return mois[::-1][::-(-len(mois) // maxi)][::-1]
+    return [(d, d.strftime("%d/%m")) for d in sorted({debut, fin})]
+
+
+def time_chart(entries):
+    """Une valeur dans le temps, à l'échelle du calendrier.
+
+    Contrairement à line_chart, deux séances à trois jours d'écart sont plus
+    proches que deux séances à trois semaines : un arrêt se voit. L'axe ne
+    part pas de zéro, car on lit ici des écarts d'un cran.
+
+    `entries` : dicts date, value, kind, text, label, detail, dans l'ordre.
+    """
+    if not entries:
+        return None
+    w, h, left, right, top, bottom = 320.0, 150.0, 28.0, 10.0, 12.0, 20.0
+    values = [e["value"] for e in entries]
+    pas = _pas(max(values) - min(values))
+    bas = int(min(values) // pas) * pas
+    haut = -int(-max(values) // pas) * pas
+    if haut - bas < 2 * pas:               # une charge constante : un peu d'air
+        bas, haut = max(0, bas - pas), haut + pas
+
+    debut, fin = entries[0]["date"], entries[-1]["date"]
+    jours = max((fin - debut).days, 1)
+    plot_w, plot_h = w - left - right, h - top - bottom
+
+    def x(d):
+        return round(left + plot_w * ((d - debut).days / jours
+                                      if debut != fin else .5), 2)
+
+    def y(v):
+        return round(top + plot_h * (1 - (v - bas) / (haut - bas)), 2)
+
+    marks = [dict(e, x=x(e["date"]), y=y(e["value"])) for e in entries]
+    return {
+        "width": w, "height": h, "left": left, "right": w - right,
+        "top": top, "baseline": h - bottom, "marks": marks,
+        "path": "M" + " L".join("{},{}".format(m["x"], m["y"]) for m in marks),
+        "yticks": [{"y": y(v), "text": "{:g}".format(v)}
+                   for v in range(bas, haut + 1, pas)],
+        "xticks": [{"x": x(d), "text": t} for d, t in _reperes(debut, fin)],
+        "kinds": sorted({m["kind"] for m in marks}),
     }

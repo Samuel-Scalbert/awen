@@ -93,6 +93,10 @@ class ProgramExercise(db.Model):
     # restent rattachées et continuent d'alimenter les statistiques. Il
     # disparaît simplement des séances et de la page Programme.
     active = db.Column(db.Boolean, default=True)
+    # Pourquoi la charge ne doit plus monter toute seule (blessure, technique
+    # à reprendre), affiché en salle comme une consigne. Vide : rien ne la
+    # retient. Voir progression.retenir.
+    blocage = db.Column(db.String(200))
     notes = db.Column(db.String(200))
     sets_logged = db.relationship("ExerciseSet", backref="program_exercise")
 
@@ -173,10 +177,13 @@ class CoachDecision(db.Model):
     program_exercise_id = db.Column(db.Integer,
                                     db.ForeignKey("program_exercises.id"))
     workout_id = db.Column(db.Integer, db.ForeignKey("workouts.id"))
-    kind = db.Column(db.String(24))        # progression / deload / recalage…
+    # progression / deload / conseil coach : le coach a choisi.
+    # ta charge / manuel / recalage : c'est Samuel. Voir services/objectif.py.
+    kind = db.Column(db.String(24))
     reason = db.Column(db.String(300))
     old_weight = db.Column(db.Float)
     new_weight = db.Column(db.Float)
+    program_exercise = db.relationship("ProgramExercise")
 
 
 class WeeklyBrief(db.Model):

@@ -7,6 +7,7 @@
   <p class="sub">{{ pe.session_type|upper }} · objectif {{ pe.sets }} × {{ pe.rep_min }}-{{ pe.rep_max }} reps
     à {{ pe.weight_kg|charge(pe) }}{% if pe.notes %} — {{ pe.notes }}{% endif %}</p>
   <div class="page-links">
+    <a href="{{ url_for('stats.weights') }}">📈 Tous les poids</a>
     <a href="{{ url_for('stats.dashboard') }}">← Toutes les statistiques</a>
     <a href="{{ url_for('workout.programme') }}">📋 Programme</a>
   </div>
@@ -42,8 +43,8 @@
   </li>
 </ul>
 
+{{ chart.time(weight_chart, "Historique des poids", pe.increment_kg < 0) }}
 <div class="chart-grid">
-  {{ chart.line(weight_chart, "Charge de travail par séance") }}
   {{ chart.line(e1rm_chart, "Force estimée (e1RM)") }}
   {{ chart.bars(volume_chart, "Volume par séance") }}
 </div>
@@ -52,21 +53,27 @@
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>Date</th><th>Charge</th><th>Séries effectuées</th><th>Volume</th>
+      <tr><th>Date</th><th>Charge</th><th>Choix</th><th>Séries effectuées</th><th>Volume</th>
           <th>e1RM</th><th>Cible tenue</th></tr>
     </thead>
     <tbody>
       {% for h in history|reverse %}
-      <tr>
+      {% set p = points[h.workout_id] %}
+      <tr{% if p.raisons %} class="ligne-baisse"{% endif %}>
         <td>{{ h.date.strftime('%d/%m/%Y') }}</td>
         <td><strong>{{ h.weight|charge(pe) }}</strong></td>
+        <td>{% if p.qui %}<span class="qui {{ p.qui }}">{{ 'Coach' if p.qui == 'coach' else 'Toi' }}</span>
+          {%- else %}<span class="muted">inchangée</span>{% endif %}</td>
         <td>{% for s in h.sets %}{{ s.reps }}×{{ s.weight_kg|charge(pe) }}{{ ' · ' if not loop.last }}{% endfor %}</td>
         <td>{{ kg(h.volume) }}</td>
         <td>{{ h.best_e1rm ~ ' kg' if h.best_e1rm else '—' }}</td>
         <td>{{ '✅' if h.in_range else '—' }}</td>
       </tr>
+      {% if p.pourquoi %}
+      <tr><td colspan="7" class="note-row">Coach : {{ p.pourquoi }}{{ ' (retrouvé en rejouant la règle)' if p.deduit }}</td></tr>
+      {% endif %}
       {% if notes.get(h.workout_id) %}
-      <tr><td colspan="6" class="note-row">💬 {{ notes[h.workout_id] }}</td></tr>
+      <tr><td colspan="7" class="note-row">💬 {{ notes[h.workout_id] }}</td></tr>
       {% endif %}
       {% endfor %}
     </tbody>
@@ -74,5 +81,6 @@
 </div>
 <p class="muted">« Cible tenue » = toutes les séries de travail de la séance
   dans la fourchette {{ pe.rep_min }}-{{ pe.rep_max }} reps.</p>
+<script src="{{ url_for('static', filename='js/poids.js') }}"></script>
 {% endif %}
 {% endblock %}

@@ -120,7 +120,7 @@
     <p><strong>🛌 Semaine de décharge conseillée.</strong></p>
     {% endif %}
     {% if bilan.question and not bilan.reponse %}
-    <p class="muted"><small>Une question t'attend : {{ bilan.question }}</small></p>
+    <p class="muted"><small>Une question t'attend depuis le {{ bilan.created_at.strftime('%d/%m') }} : {{ bilan.question }}</small></p>
     {% endif %}
     <a class="cta small" href="{{ url_for('coach.dashboard', _anchor='bilan') }}">Lire le bilan</a>
   </div>

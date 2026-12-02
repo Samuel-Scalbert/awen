@@ -246,6 +246,9 @@ def ensure_program_block():
     if "load_extra" not in cols:
         db.session.execute(sqltext(
             "ALTER TABLE program_exercises ADD COLUMN load_extra FLOAT DEFAULT 0"))
+    if "blocage" not in cols:
+        db.session.execute(sqltext(
+            "ALTER TABLE program_exercises ADD COLUMN blocage VARCHAR(200)"))
     db.session.commit()
     ProgramExercise.query.filter(ProgramExercise.block.is_(None)).update(
         {"block": "force"}, synchronize_session=False)
@@ -600,4 +603,35 @@ def apply_feedback_04nov():
             if cible is not None and raison == "la charge que tu as prise":
                 pe.weight_kg = cible
             break
+    db.session.commit()
+
+
+def apply_feedback_02dec():
+    """Retours de la séance Legs du 02/12/2026, appliqués une seule fois.
+
+    - Mollets : « ajoute un set sur cet exercice ».
+    - Squat : descente contrôlée et amplitude complète avant la charge. La
+      hausse automatique est bloquée à la charge du jour (60 lb), jusqu'à ce
+      que le blocage soit levé depuis la salle ou la page Programme.
+
+    Ne fait rien sur une base où cette séance n'existe pas.
+    """
+    if not _once("2026-12-02-retours"):
+        return
+    from datetime import date
+    from .models import Workout
+
+    w = db.session.get(Workout, 48)
+    if w is not None and w.focus == "Legs" and w.date.date() == date(2026, 12, 2):
+        mollets = ProgramExercise.query.filter_by(
+            slug="mollets", session_type="legs").first()
+        if mollets is not None and (mollets.sets or 0) < 4:
+            mollets.sets = 4
+        squat = ProgramExercise.query.filter_by(
+            slug="squat", session_type="legs").first()
+        if squat is not None:
+            squat.blocage = "Descente contrôlée, amplitude complète."
+            # La cible doit être celle du jour avant d'être bloquée.
+            if (squat.weight_kg or 0) > to_kg(60, "lb"):
+                squat.weight_kg = to_kg(60, "lb")
     db.session.commit()

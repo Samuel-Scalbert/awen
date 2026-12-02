@@ -810,6 +810,29 @@ details[open] > summary::before { transform: rotate(90deg); }
   cursor: zoom-in;
 }
 .exo-demo.big { width: 100%; cursor: zoom-out; }
+/* L'objectif du jour : la première chose lue en arrivant à la machine. */
+.objectif {
+  margin: var(--s-3) 0 0;
+  padding: .7rem .85rem;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--muted);
+  border-radius: var(--r);
+  font-size: .88rem;
+  line-height: 1.45;
+}
+.objectif p { margin: .25rem 0 0; color: var(--muted-strong); }
+.objectif .objectif-titre { margin: 0; color: var(--text); font-size: .82rem; font-weight: 650; }
+.objectif .objectif-faire { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .8rem; color: var(--text); font-size: 1.25rem; line-height: 1.3; }
+.objectif .objectif-blocage { color: var(--text); font-weight: 600; }
+.objectif.coach {
+  background: color-mix(in srgb, var(--p-coach) 16%, var(--card));
+  border-color: color-mix(in srgb, var(--p-coach) 45%, var(--border));
+  border-left-color: var(--p-coach);
+}
+.objectif-propose { margin: .6rem 0 0; padding: .55rem 0 0; border-top: 1px solid color-mix(in srgb, var(--p-coach) 45%, var(--border)); }
+.objectif-propose button { margin-top: .4rem; background: var(--p-coach); color: #120b26; }
+
 .exo-last { margin: var(--s-3) 0 0; color: var(--muted); font-size: .84rem; }
 .exo-last-note {
   margin: .3rem 0 0;
@@ -1159,6 +1182,44 @@ form.cancel { justify-content: flex-start; }
 }
 .chart-last { color: var(--text); }
 .chart-scale { margin: .3rem 0 0; font-size: .7rem; }
+
+/* L'historique des poids. Les trois teintes sont validées ensemble sur
+   --card (daltonisme compris) ; la forme de la marque les double. */
+:root { --p-seance: #3fb68b; --p-coach: #9b7bf0; --p-baisse: #e0793a; }
+.chart.temps { max-width: 34rem; margin-bottom: var(--s-3); }
+.chart-grid .chart.temps { margin-bottom: 0; }
+.chart.temps figcaption small { margin-left: .4rem; color: var(--muted); font-weight: 400; }
+.chart.temps svg[data-temps] { touch-action: pan-y; cursor: crosshair; }
+.chart.temps .line { stroke: var(--p-seance); }
+.chart .tick { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.chart .curseur { stroke: var(--border-strong); stroke-width: 1; }
+.mk { stroke: var(--card); stroke-width: 2; paint-order: stroke; }
+.mk.seance { fill: var(--p-seance); }
+.mk.coach { fill: var(--p-coach); }
+.mk.baisse { fill: var(--p-baisse); }
+.pt:focus { outline: none; }
+.pt.on .mk { stroke: var(--text); }
+.temps-legende {
+  display: flex; flex-wrap: wrap; gap: .2rem var(--s-3);
+  margin: .5rem 0 0; padding: 0; list-style: none;
+  font-size: .76rem; color: var(--muted-strong);
+}
+.temps-legende li { display: flex; align-items: center; gap: .3rem; }
+.temps-legende svg { width: .9rem; height: .9rem; flex: none; }
+.temps-detail { margin: .5rem 0 0; min-height: 2.8em; font-size: .84rem; line-height: 1.4; color: var(--muted-strong); }
+.temps-detail strong { color: var(--text); }
+.temps-detail span { margin: 0 .4rem; color: var(--muted); }
+.temps-detail em { display: block; font-style: normal; }
+.poids-box .chart { margin-top: var(--s-2); padding: var(--s-3); background: var(--bg-sunken); box-shadow: none; }
+.poids-box .mk { stroke: var(--bg-sunken); }
+.poids-box summary, .blocage-box summary { color: var(--muted); font-size: .85rem; }
+.blocage-box form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); margin: var(--s-2) 0 0; }
+.blocage-box .field { flex: 1 1 12rem; }
+
+/* Qui a choisi la charge */
+.qui { padding: .05rem .5rem; border: 1px solid var(--border-strong); border-radius: var(--r-pill); font-size: .78rem; }
+.qui.coach { border-color: var(--p-coach); background: color-mix(in srgb, var(--p-coach) 22%, transparent); }
+.ligne-baisse > td:first-child { box-shadow: inset 3px 0 0 var(--p-baisse); }
 
 /* Jauge de conformité (part des séries dans la fourchette cible) */
 .meter {
@@ -1963,6 +2024,16 @@ ul.shop input:checked + span { text-decoration: line-through; opacity: .4; }
                        margin-top: var(--s-2); }
 .bilan-question textarea { width: 100%; resize: vertical; }
 .bilan-question.repondue { border-color: var(--accent); }
+.bilan-date { margin: 0 0 .2rem; color: var(--muted); font-size: .82rem; }
+/* La réponse du serveur, dite sans pousser la page. */
+.coach-etat {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + .75rem);
+  width: max-content; max-width: calc(100vw - 2rem);
+  margin: 0; padding: .55rem .9rem;
+  background: var(--card-hover); border: 1px solid var(--accent-ring);
+  border-radius: var(--r); box-shadow: var(--shadow-3); font-size: .9rem;
+}
 .bilan-recue { margin: var(--s-2) 0 .2rem; }
 .bilan-question details { margin-top: var(--s-2); }
 .bilan-question summary { cursor: pointer; color: var(--muted-strong); font-size: .9rem; }

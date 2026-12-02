@@ -1,11 +1,11 @@
-"""Page du coach : observations, application des conseils, mesures."""
+"""Page du coach : observations, application des conseils, assiduité."""
 from datetime import date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from ..services import charges
-from ..models import BodyWeight, CoachDecision, JumpTest, WeeklyBrief, db
-from ..services import attendance, charts, coach, coach_hebdo
+from ..models import CoachDecision, WeeklyBrief, db
+from ..services import attendance, charges, coach, coach_hebdo
+from ..services.progression import DU_COACH
 
 bp = Blueprint("coach", __name__, url_prefix="/coach")
 
@@ -15,27 +15,17 @@ def dashboard():
     advice = coach.analyse()
     recap = coach.weekly_recap()
 
-    weights = BodyWeight.query.order_by(BodyWeight.date).all()
-    jumps = JumpTest.query.order_by(JumpTest.date).all()
-    weight_chart = charts.line_chart(
-        [(w.date.strftime("%d/%m"), w.weight_kg) for w in weights],
-        fmt=lambda v: f"{v:g} kg")
-    jump_chart = charts.line_chart(
-        [(j.date.strftime("%d/%m"), j.height_cm) for j in jumps],
-        fmt=lambda v: f"{v:g} cm")
-
     bilan = coach_hebdo.dernier()
     precedent = (WeeklyBrief.query.filter(WeeklyBrief.semaine < bilan.semaine)
                  .order_by(WeeklyBrief.semaine.desc()).first() if bilan else None)
     return render_template(
         "coach.html", advice=advice, recap=recap, bilan=bilan, precedent=precedent,
-        propositions=coach_hebdo.propositions(bilan) if bilan else [],
+        propositions=[p for p in coach_hebdo.propositions(bilan)
+                      if not p["faite"]] if bilan else [],
         attendance=attendance.summary(),
-        weights=weights[-8:], jumps=jumps[-8:],
-        weight_chart=weight_chart, jump_chart=jump_chart,
         decisions=CoachDecision.query.order_by(
             CoachDecision.created_at.desc()).limit(15).all(),
-        today=date.today().isoformat())
+        du_coach=DU_COACH)
 
 
 @bp.route("/appliquer", methods=["POST"])
@@ -46,6 +36,11 @@ def apply():
         request.form.get("reason", ""))
     if pe:
         flash(f"{pe.name} : charge réglée à {charges.label(pe.weight_kg, pe)}.")
+    else:
+        flash("Conseil non appliqué : cet exercice est bloqué, sa charge ne "
+              "monte pas tant que le blocage est là.")
+    if request.form.get("retour") == "seance":
+        return redirect(url_for("workout.session"))
     return redirect(url_for("coach.dashboard",
                             _anchor=request.form.get("retour") or None))
 
@@ -79,30 +74,3 @@ def qualify_missed():
         flash(f"{joli} : {'absence' if kind == 'absent' else 'séance ratée'} "
               "enregistrée.")
     return redirect(url_for("coach.dashboard", _anchor="assiduite"))
-
-
-@bp.route("/poids", methods=["POST"])
-def log_weight():
-    """Une pesée par jour : on écrase celle du jour plutôt que d'empiler."""
-    day = date.fromisoformat(request.form.get("date") or date.today().isoformat())
-    value = float((request.form["weight_kg"] or "0").replace(",", "."))
-    entry = BodyWeight.query.filter_by(date=day).first()
-    if entry is None:
-        entry = BodyWeight(date=day)
-        db.session.add(entry)
-    entry.weight_kg = value
-    entry.note = request.form.get("note") or None
-    db.session.commit()
-    flash(f"Pesée enregistrée : {value:g} kg le {day.strftime('%d/%m/%Y')}.")
-    return redirect(url_for("coach.dashboard"))
-
-
-@bp.route("/detente", methods=["POST"])
-def log_jump():
-    day = date.fromisoformat(request.form.get("date") or date.today().isoformat())
-    value = float((request.form["height_cm"] or "0").replace(",", "."))
-    db.session.add(JumpTest(date=day, height_cm=value,
-                            note=request.form.get("note") or None))
-    db.session.commit()
-    flash(f"Détente enregistrée : {value:g} cm.")
-    return redirect(url_for("coach.dashboard"))

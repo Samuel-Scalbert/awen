@@ -34,6 +34,58 @@
 {% endif %}
 {% endmacro %}
 
+{# La charge dans le temps. La forme double la couleur : losange et triangle
+   se distinguent sans voir les teintes. Toucher un point écrit son détail
+   dessous (static/js/poids.js) ; sans script, <title> et le tableau le disent. #}
+{% macro marque(m, r=5) %}
+{%- if m.kind == 'coach' -%}
+<path class="mk coach" d="M{{ m.x }},{{ m.y - r - 1 }} l{{ r + 1 }},{{ r + 1 }} l-{{ r + 1 }},{{ r + 1 }} l-{{ r + 1 }},-{{ r + 1 }} Z"/>
+{%- elif m.kind == 'baisse' -%}
+<path class="mk baisse" d="M{{ m.x - r - 1 }},{{ m.y - r + 1 }} h{{ 2 * r + 2 }} l-{{ r + 1 }},{{ 2 * r }} Z"/>
+{%- else -%}
+<circle class="mk seance" cx="{{ m.x }}" cy="{{ m.y }}" r="{{ r - 1 }}"/>
+{%- endif -%}
+{% endmacro %}
+
+{% macro time(c, title, assistance=False, lien=None) %}
+{% if c %}
+{% set last = c.marks[-1] %}
+<figure class="chart temps">
+  <figcaption>{% if lien %}<a href="{{ lien }}">{{ title }}</a>{% else %}{{ title }}{% endif %}
+    <small>{{ "kg d'assistance, plus bas est plus dur" if assistance else "kg" }}</small></figcaption>
+  <svg viewBox="0 0 {{ c.width }} {{ c.height }}" role="group" data-temps
+       aria-label="{{ title }}, de {{ c.marks[0].text }} le {{ c.marks[0].label }} à {{ last.text }} le {{ last.label }}">
+    {% for t in c.yticks %}
+    <line class="grid" x1="{{ c.left }}" y1="{{ t.y }}" x2="{{ c.right }}" y2="{{ t.y }}"/>
+    <text class="tick" x="{{ c.left - 8 }}" y="{{ t.y + 3.5 }}" text-anchor="end">{{ t.text }}</text>
+    {% endfor %}
+    {% for t in c.xticks %}
+    <text class="tick" x="{{ t.x }}" y="{{ c.height - 3 }}"
+          text-anchor="{{ 'end' if t.x > c.right - 16 else 'start' if t.x < c.left + 10 else 'middle' }}">{{ t.text }}</text>
+    {% endfor %}
+    <line class="curseur" x1="{{ last.x }}" x2="{{ last.x }}" y1="{{ c.top }}" y2="{{ c.baseline }}"/>
+    <path class="line" d="{{ c.path }}" vector-effect="non-scaling-stroke"/>
+    {% for m in c.marks %}
+    <g class="pt" tabindex="0" data-x="{{ m.x }}" data-quand="{{ m.label }}"
+       data-charge="{{ m.text }}" data-detail="{{ m.detail }}">
+      <title>{{ m.label }} : {{ m.text }}{% if m.detail %}. {{ m.detail }}{% endif %}</title>
+      {{ marque(m) }}
+    </g>
+    {% endfor %}
+  </svg>
+  {% if c.kinds != ['seance'] %}
+  <ul class="temps-legende">
+    <li><svg viewBox="0 0 16 16" aria-hidden="true">{{ marque({'kind': 'seance', 'x': 8, 'y': 8}) }}</svg>Séance</li>
+    {% if 'coach' in c.kinds %}<li><svg viewBox="0 0 16 16" aria-hidden="true">{{ marque({'kind': 'coach', 'x': 8, 'y': 8}) }}</svg>Choix du coach</li>{% endif %}
+    {% if 'baisse' in c.kinds %}<li><svg viewBox="0 0 16 16" aria-hidden="true">{{ marque({'kind': 'baisse', 'x': 8, 'y': 8}) }}</svg>Baisse expliquée</li>{% endif %}
+  </ul>
+  {% endif %}
+  <p class="temps-detail" aria-live="polite"><strong>{{ last.text }}</strong>
+    <span>{{ last.label }}</span><em>{{ last.detail }}</em></p>
+</figure>
+{% endif %}
+{% endmacro %}
+
 {% macro bars(c, title) %}
 {% if c %}
 <figure class="chart">

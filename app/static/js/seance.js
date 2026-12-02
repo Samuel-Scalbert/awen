@@ -350,6 +350,10 @@
       "{r} reps ?! La prochaine à {w}, on ne s'endort pas.",
       "Surperformance : {w} tout de suite, c'est cette difficulté qu'il te faut.",
     ],
+    bloque: [
+      "{w}, propre. La charge ne monte pas pour l'instant : soigne la descente.",
+      "C'est tenu. Reste à {w}, le mouvement d'abord.",
+    ],
     plain: [
       "Noté. Même chose sur la suivante si tu peux.",
       "C'est noté, continue comme ça.",
@@ -389,6 +393,8 @@
       const nw = notch(d, j.weight, -inc);
       text = msg("low", { w: w(nw), min: rmin, max: rmax });
       setWeight(c, nw);
+    } else if (d.bloque && j.weight && j.reps >= rmax) {
+      text = msg("bloque", { w: w(j.weight) });
     } else if (inc && j.reps >= rmax + 3) {
       const nw = notch(d, j.weight, inc);
       text = msg("boost", { w: w(nw), r: j.reps });
@@ -570,6 +576,14 @@
       } catch (err) {
         state.textContent = "non enregistré, réessaie";
       }
+    });
+  });
+
+  // Une proposition du coach appliquée depuis la séance : sans ça, la charge
+  // retenue sur ce téléphone passerait devant la nouvelle cible.
+  document.querySelectorAll(".objectif-propose").forEach((form) => {
+    form.addEventListener("submit", () => {
+      remember("weights", form.closest(".exo-panel").id.replace("exo-", ""), null);
     });
   });
 

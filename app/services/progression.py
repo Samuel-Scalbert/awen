@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func
 
 from ..models import db
-from .charges import label, snap
+from .charges import label, number, shown, snap
 
 CYCLE = ["Pull", "Push", "Legs"]
 # 3 séances par semaine : lundi, mercredi, vendredi. Ce sont les jours où le
@@ -126,13 +126,61 @@ def nouvelle_cible(pe, sets):
     return snap(base, pe), "la charge que tu as prise"
 
 
+def durcit(pe, nouvelle, ancienne):
+    """La nouvelle charge rend-elle l'exercice plus dur que l'ancienne ?
+
+    Sur une machine d'assistance, plus dur veut dire moins de kilos.
+    """
+    ecart = (nouvelle or 0) - (ancienne or 0)
+    return (-ecart if (pe.increment_kg or 0) < 0 else ecart) > 1e-3
+
+
+def retenir(pe, cible):
+    """La cible, sauf si l'exercice est bloqué et qu'elle le durcirait.
+
+    Un blocage ne retient que la hausse : redescendre reste toujours permis.
+    """
+    if pe.blocage and durcit(pe, cible, pe.weight_kg):
+        return pe.weight_kg
+    return cible
+
+
+# Ce qui, dans le journal, relève du coach. Le reste vient de Samuel.
+DU_COACH = {"progression", "deload", "conseil coach"}
+
+# Ce que chaque raison de nouvelle_cible devient dans le journal.
+NATURE = {"": "progression", "surperformance, double palier": "progression",
+          "deload, on corrige": "deload", "la charge que tu as prise": "ta charge"}
+
+
+def expliquer(pe, sets, raison, jour):
+    """La décision, dite avec les séries qui l'ont causée."""
+    recent = working_sets(sets, pe.sets)
+    base, _ = charge_tenue(recent)
+    faits = "{} à {} kg le {}".format(
+        "-".join(str(s.reps or 0) for s in recent),
+        number(shown(base, pe)), jour.strftime("%d/%m"))
+    return {
+        "": "{} : haut de la fourchette partout, un cran de plus.",
+        "surperformance, double palier":
+            "{} : largement au-dessus de la fourchette, deux crans de plus.",
+        "deload, on corrige":
+            "{} : sous la fourchette partout, un cran de moins.",
+        "la charge que tu as prise":
+            "{} : la charge que tu as prise.",
+    }[raison].format(faits)
+
+
 def apply_progression(workout):
     """Double progression appliquée à la fin d'une séance.
 
     Jugée sur les séries de travail (voir working_sets et nouvelle_cible).
-    La nouvelle charge tombe toujours sur un cran de la machine. Renvoie la
-    liste des changements pour affichage.
+    La nouvelle charge tombe toujours sur un cran de la machine. Chaque
+    changement est journalisé avec sa raison, pour que la salle puisse dire
+    d'où vient l'objectif. Renvoie la liste des changements pour affichage.
     """
+    from ..models import CoachDecision
+
     by_exercise = {}
     for s in workout.sets:
         if s.program_exercise is not None:
@@ -148,8 +196,16 @@ def apply_progression(workout):
                 changes.append("{} : {}".format(pe.name, raison))
             continue
         old = pe.weight_kg
+        voulue, cible = cible, retenir(pe, cible)
+        if cible != voulue:
+            changes.append("{} : reste à {}, hausse bloquée ({})".format(
+                pe.name, label(old, pe), pe.blocage))
         if abs(cible - (old or 0)) > 1e-3:
             pe.weight_kg = cible
+            db.session.add(CoachDecision(
+                program_exercise_id=pe.id, workout_id=workout.id,
+                kind=NATURE[raison], old_weight=old, new_weight=cible,
+                reason=expliquer(pe, sets, raison, workout.date)[:300]))
             changes.append("{} : {} → {}{}".format(
                 pe.name, label(old, pe), label(cible, pe),
                 " ({})".format(raison) if raison else ""))
@@ -170,7 +226,7 @@ def recompute_from_history():
     La plyométrie et les exercices au poids du corps sont ignorés : ils n'ont
     pas de charge à recaler.
     """
-    from ..models import ExerciseSet, ProgramExercise, Workout
+    from ..models import CoachDecision, ExerciseSet, ProgramExercise, Workout
 
     # Les reprises sont exclues. On y fait ce qui tente, à l'intensité qui
     # vient : recaler le programme sur une séance de reprise remplacerait les
@@ -196,8 +252,13 @@ def recompute_from_history():
         if not weights:
             continue
 
-        actual = snap(weights[len(weights) // 2], pe)
+        actual = retenir(pe, snap(weights[len(weights) // 2], pe))
         if actual and actual != pe.weight_kg:
+            db.session.add(CoachDecision(
+                program_exercise_id=pe.id, kind="recalage",
+                old_weight=pe.weight_kg, new_weight=actual,
+                reason="Recalée sur ta séance du {}.".format(
+                    completed[last_id].strftime("%d/%m"))))
             changes.append("{} : {} → {}".format(
                 pe.name, label(pe.weight_kg, pe), label(actual, pe)))
             pe.weight_kg = actual

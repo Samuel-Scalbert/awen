@@ -6,7 +6,7 @@ règle ne sait faire :
 
 - lire les commentaires de salle comme des consignes ;
 - voir la semaine entière (une séance ratée, plusieurs exercices qui
-  stagnent ensemble, un poids qui ne bouge pas) ;
+  stagnent ensemble) ;
 - relire le bilan précédent pour dire si ses conseils ont marché ;
 - juger, sur plusieurs semaines, s'il est temps d'une semaine de décharge ;
 - poser une question, une seule, à laquelle Samuel répond dans l'app.
@@ -30,11 +30,11 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 
-from ..models import (BodyWeight, CoachDecision, ExerciseNote, JumpTest,
-                      ProgramExercise, WeeklyBrief, Workout, db)
+from ..models import (CoachDecision, ExerciseNote, ProgramExercise,
+                      WeeklyBrief, Workout, db)
 from . import attendance, coach
 from .charges import from_display, label, shown, snap
-from .progression import PLYO, REPRISE, TRAINING_WEEKDAYS, upcoming
+from .progression import PLYO, REPRISE, TRAINING_WEEKDAYS, durcit, upcoming
 
 SKILL = (Path(__file__).resolve().parents[2]
          / ".claude" / "skills" / "coach-hebdo" / "SKILL.md")
@@ -134,9 +134,12 @@ def _exercice(pe):
     if pe.block != "plyo" and pe.increment_kg and pe.weight_kg:
         # Les crans voisins : Claude propose une charge qui existe sur la
         # machine plutôt qu'un nombre rond qu'il faudrait arrondir.
-        out["un_cran_plus_dur"] = _charge(coach._harder(pe), pe)
+        if not pe.blocage:
+            out["un_cran_plus_dur"] = _charge(coach._harder(pe), pe)
         out["un_cran_plus_facile"] = _charge(coach._easier(pe), pe)
         out["assistance"] = pe.increment_kg < 0
+    if pe.blocage:
+        out["blocage"] = pe.blocage
     return out
 
 
@@ -302,8 +305,6 @@ def dossier(lundi, today=None):
                  "note": m["note"]}
                 for m in attendance.missed(today)
                 if lundi <= m["date"] <= dimanche]
-    pesees = BodyWeight.query.order_by(BodyWeight.date.desc()).limit(8).all()
-    sauts = JumpTest.query.order_by(JumpTest.date.desc()).limit(3).all()
     return {
         "aujourdhui": today.isoformat(),
         "semaine": {"du": lundi.isoformat(), "au": dimanche.isoformat(),
@@ -316,10 +317,6 @@ def dossier(lundi, today=None):
         "observations_du_coach_a_regles": _observations(),
         "commentaires_recents": _commentaires(today),
         "decisions_de_charge": _decisions(_debut(lundi)),
-        "poids_de_corps": [{"date": p.date.isoformat(), "kg": p.weight_kg}
-                           for p in reversed(pesees)],
-        "detente": [{"date": s.date.isoformat(), "cm": s.height_cm}
-                    for s in reversed(sauts)],
         "prochaines_seances": _a_venir(dimanche),
         "bilan_precedent": _precedent(lundi),
         "cycle": _cycle(lundi),
@@ -381,6 +378,8 @@ def _charges_valides(propositions):
         if abs(kg - pe.weight_kg) < 1e-6 or kg <= 0:
             continue
         if abs(kg - pe.weight_kg) / pe.weight_kg > ECART_MAX:
+            continue
+        if pe.blocage and durcit(pe, kg, pe.weight_kg):
             continue
         vus.add(pe.id)
         out.append({"exercice_id": pe.id, "charge_kg": kg,
@@ -467,6 +466,7 @@ def p_appliquee(b, p):
     """
     return CoachDecision.query.filter(
         CoachDecision.program_exercise_id == p["exercice_id"],
+        CoachDecision.kind == "conseil coach",
         CoachDecision.created_at >= _debut(b.semaine + timedelta(days=6)),
         CoachDecision.new_weight.between(p["charge_kg"] - 1e-3,
                                          p["charge_kg"] + 1e-3)).first() is not None
@@ -486,11 +486,13 @@ def propositions(b):
     out = []
     for p in (b.contenu or {}).get("charges", []):
         pe = db.session.get(ProgramExercise, p["exercice_id"])
-        if pe is None:
+        if pe is None or (pe.blocage
+                          and durcit(pe, p["charge_kg"], pe.weight_kg)):
             continue
         out.append({"exercise": pe, "new_weight": p["charge_kg"],
                     "raison": p["raison"],
-                    "faite": abs((pe.weight_kg or 0) - p["charge_kg"]) < 1e-3})
+                    "faite": (abs((pe.weight_kg or 0) - p["charge_kg"]) < 1e-3
+                              or p_appliquee(b, p))})
     return out
 
 

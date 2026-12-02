@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_charts.html" as chart %}
 {% block title %}{{ 'Reprise' if mode == 'reprise' else 'Séance ' ~ workout.focus }} | Awen{% endblock %}
 {% block content %}
 {#
@@ -65,14 +66,42 @@
                onerror="this.remove()">
           <div>
             <h3>{{ pe.name }}</h3>
+            {% if c.objectif %}<p class="exo-target">Repos {{ pe.rest_sec }} s</p>
+            {% else %}
             <p class="exo-target">{{ pe.sets }} séries de
               {% if pe.rep_min == pe.rep_max %}{{ pe.rep_min }}{% else %}{{ pe.rep_min }} à {{ pe.rep_max }}{% endif %}
               {{ 's' if pe.unit == 'sec' else 'reps' }}
               {%- if c.target %}, {{ 'assistance ' if pe.increment_kg < 0 }}{{ pe.weight_kg|charge(pe) }}{% endif %},
               repos {{ pe.rest_sec }} s</p>
+            {% endif %}
             {% if pe.notes %}<p class="exo-pe-notes">{{ pe.notes }}</p>{% endif %}
           </div>
         </header>
+
+        {# Ce qu'il y a à faire, et qui l'a décidé : violet quand c'est le
+           coach, neutre quand la charge vient de Samuel ou du programme. #}
+        {% if c.objectif %}
+        {% set o = c.objectif %}
+        <div class="objectif {{ o.qui }}">
+          <p class="objectif-titre">{{ o.titre }}</p>
+          <p class="objectif-faire">{% if o.charge %}<strong>{{ o.charge }}{% if o.assistance %} d'assistance{% endif %}</strong>{% endif %}
+            <strong>{{ o.series }}</strong></p>
+          {% if o.blocage %}<p class="objectif-blocage">🔒 {{ o.blocage }}</p>{% endif %}
+          {% if o.ecart %}<p>{{ o.ecart }}.</p>{% endif %}
+          {% if o.pourquoi %}<p>{{ o.pourquoi }}</p>{% endif %}
+          {% if o.suite %}<p>{{ o.suite }}</p>{% endif %}
+          {% if o.proposition %}
+          <form class="objectif-propose" method="post" action="{{ url_for('coach.apply') }}">
+            <p>Le coach propose {{ o.proposition.new_weight|charge(pe) }}. {{ o.proposition.raison }}</p>
+            <input type="hidden" name="exercise_id" value="{{ pe.id }}">
+            <input type="hidden" name="new_weight" value="{{ o.proposition.new_weight }}">
+            <input type="hidden" name="reason" value="{{ o.proposition.journal }}">
+            <input type="hidden" name="retour" value="seance">
+            <button type="submit">Appliquer {{ o.proposition.new_weight|charge(pe) }}</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
 
         {% if c.prev_date %}
         <p class="exo-last">Dernière fois le {{ c.prev_date.strftime('%d/%m') }}
@@ -153,6 +182,28 @@
                       placeholder="Ressenti, réglage de la machine, douleur…">{{ c.note }}</textarea>
             <span class="note-state" aria-live="polite"></span>
           </details>
+          {% if c.graphique %}
+          <details class="poids-box">
+            <summary>Historique des poids</summary>
+            {{ chart.time(c.graphique, pe.name, pe.increment_kg < 0,
+                          url_for('stats.exercise_stats', pe_id=pe.id)) }}
+          </details>
+          {% endif %}
+          {% if c.objectif and c.loaded and pe.increment_kg %}
+          <details class="blocage-box">
+            <summary>{{ 'Hausse de charge bloquée' if pe.blocage else 'Bloquer la hausse de charge' }}</summary>
+            <form method="post" action="{{ url_for('workout.blocage', pe_id=pe.id) }}">
+              <input type="hidden" name="retour" value="seance">
+              {% if pe.blocage %}
+              <button type="submit" class="btn-ghost">Lever le blocage</button>
+              {% else %}
+              <label class="field"><span>Pourquoi (blessure, technique…)</span>
+                <input name="blocage" maxlength="200" required></label>
+              <button type="submit" class="btn-ghost">Bloquer</button>
+              {% endif %}
+            </form>
+          </details>
+          {% endif %}
           {% if c.loaded %}
           <details class="machine-box">
             <summary>Machine : {{ pe|machine }}</summary>
@@ -211,4 +262,5 @@
 </div>
 
 <script src="{{ url_for('static', filename='js/seance.js') }}"></script>
+<script src="{{ url_for('static', filename='js/poids.js') }}"></script>
 {% endblock %}

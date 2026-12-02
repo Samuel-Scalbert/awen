@@ -3,8 +3,9 @@ from datetime import date, datetime
 from flask import (Blueprint, abort, flash, jsonify, redirect, render_template,
                    request, url_for)
 
-from ..models import db, ExerciseNote, ExerciseSet, ProgramExercise, Workout
-from ..services import agenda_google, charges
+from ..models import (CoachDecision, db, ExerciseNote, ExerciseSet,
+                      ProgramExercise, Workout)
+from ..services import agenda_google, charges, objectif
 from ..services.progression import (PLYO, REPRISE, SEANCES, apply_progression,
                                     recompute_from_history)
 
@@ -205,7 +206,7 @@ def _previous(exercises, workout):
     return out
 
 
-def _card(pe, done, prev, note):
+def _card(pe, done, prev, note, vise=None, graphique=None):
     """Tout ce que la page et son script savent d'un exercice.
 
     Les charges arrivent en kilos, arrondies comme à l'écran, avec le cran
@@ -239,6 +240,8 @@ def _card(pe, done, prev, note):
         "prev_focus": prev["workout"].focus if prev else None,
         "prev_note": prev["note"] if prev else "",
         "note": note,
+        "objectif": vise,
+        "graphique": graphique,
         "loaded": loaded,
         "target": target,
         "data": {
@@ -249,6 +252,7 @@ def _card(pe, done, prev, note):
             "inc": charges.increment_steps(pe),
             "start": start,
             "assist": (pe.increment_kg or 0) < 0,
+            "bloque": bool(pe.blocage),
             "done": done_rows,
             "prev": prev_rows,
         },
@@ -263,8 +267,17 @@ def _render(workout):
             logged[s.program_exercise_id].append(s)
     notes = {n.program_exercise_id: n.text for n in workout.notes_by_exercise}
     previous = _previous(exercises, workout)
-    cards = [_card(pe, logged[pe.id], previous.get(pe.id), notes.get(pe.id, ""))
-             for pe in exercises]
+    # Une reprise n'attend rien, la plyo n'a pas de charge : ni l'une ni
+    # l'autre n'a d'objectif du coach.
+    force = _mode(workout.focus) == "force"
+    bilan = objectif.propositions_du_bilan() if force else []
+    cards = []
+    for pe in exercises:
+        pts = objectif.points(pe) if force else []
+        cards.append(_card(
+            pe, logged[pe.id], previous.get(pe.id), notes.get(pe.id, ""),
+            objectif.objectif(pe, pts, bilan) if force else None,
+            objectif.graphique(pe, pts) if force else None))
     return render_template("session.html", workout=workout,
                            mode=_mode(workout.focus), cards=cards,
                            info=SEANCE_INFO.get(workout.focus, ""))
@@ -346,6 +359,7 @@ def update_programme():
     retombe sur le cran exact de la machine.
     """
     pe = db.get_or_404(ProgramExercise, int(request.form["id"]))
+    avant = pe.weight_kg
     if request.form.get("load_unit") in charges.UNITS:
         charges.set_machine(pe, request.form["load_unit"],
                             _nombre(request.form.get("load_step")))
@@ -354,11 +368,30 @@ def update_programme():
     pe.rep_min = int(request.form.get("rep_min") or pe.rep_min)
     pe.rep_max = int(request.form.get("rep_max") or pe.rep_max)
     pe.sets = int(request.form.get("sets") or pe.sets)
+    if abs((pe.weight_kg or 0) - (avant or 0)) > 1e-3:
+        db.session.add(CoachDecision(
+            program_exercise_id=pe.id, kind="manuel", old_weight=avant,
+            new_weight=pe.weight_kg,
+            reason="Réglée à la main sur la page Programme."))
     db.session.commit()
     detail = "{}×{}-{}".format(pe.sets, pe.rep_min, pe.rep_max)
     if pe.block != "plyo":
         detail += " à {}".format(charges.label(pe.weight_kg, pe))
     flash("{} mis à jour : {}.".format(pe.name, detail))
+    return redirect(url_for("workout.programme") + "#" + pe.session_type)
+
+
+@bp.route("/programme/<int:pe_id>/blocage", methods=["POST"])
+def blocage(pe_id):
+    """Bloque la hausse automatique d'un exercice, ou la libère (texte vide)."""
+    pe = db.get_or_404(ProgramExercise, pe_id)
+    pe.blocage = " ".join((request.form.get("blocage") or "").split())[:200] or None
+    db.session.commit()
+    flash("{} : la charge ne montera plus ({}).".format(pe.name, pe.blocage)
+          if pe.blocage else
+          "{} : blocage levé, la charge peut remonter.".format(pe.name))
+    if request.form.get("retour") == "seance":
+        return redirect(url_for("workout.session"))
     return redirect(url_for("workout.programme") + "#" + pe.session_type)
 
 
