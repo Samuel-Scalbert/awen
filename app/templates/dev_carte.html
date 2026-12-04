@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+{# Rechargée par elle-même : le widget PhoneBox affiche la page telle quelle,
+   il ne sait pas la rafraîchir. #}
+<meta http-equiv="refresh" content="300">
+<title>Récap{% if projet %} {{ projet }}{% endif %}</title>
+<style>
+  /* Dans un widget PhoneBox : fond transparent, la carte du panneau fait le
+     reste. Couleurs reprises du thème par défaut de PhoneBox. */
+  :root { --accent: #2dd4bf; --muted: #8a94a3; --dim: #5b6472; --warn: #fbbf24; --err: #f87171; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: transparent; color: #e6e9ef; height: 100%; }
+  body { font: 12.5px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         padding: 9px 11px; overflow-y: auto; -webkit-text-size-adjust: 100%; }
+  /* Un widget étroit : le texte revient à la ligne, il ne sort jamais. */
+  body, li, p { overflow-wrap: anywhere; hyphens: auto; }
+  .projet + .projet { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.07); }
+  h1 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--accent); }
+  .projet.perime h1 { color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0 8px; }
+  .chip { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: rgba(255,255,255,.06); color: var(--muted); }
+  .chip.sale { color: var(--warn); background: rgba(251,191,36,.1); }
+  .chip.vieux { color: var(--err); background: rgba(248,113,113,.1); }
+  h2 { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; color: var(--dim); margin: 9px 0 4px; }
+  ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  li { padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.035); border-left: 3px solid var(--accent); }
+  .bloque li { border-left-color: var(--warn); color: #fde68a; }
+  .arret { color: var(--muted); font-size: 11.5px; }
+  .vide { color: var(--dim); font-style: italic; }
+  footer { margin-top: 9px; font-size: 10.5px; color: var(--dim); }
+</style>
+</head>
+<body>
+{% if not recaps %}
+  <p class="vide">{% if projet %}Pas de récap pour {{ projet }}.{% else %}Aucun récap. Session Claude Code pas encore terminée ?{% endif %}</p>
+{% endif %}
+{% for r in recaps %}
+<section class="projet{% if r.stale %} perime{% endif %}">
+  <h1>{{ r.project }}</h1>
+  <div class="meta">
+    {% if r.branch %}<span class="chip">{{ r.branch }}</span>{% endif %}
+    {% if r.dirty %}<span class="chip sale">{{ r.dirty }} fich. modifiés</span>{% endif %}
+    {% if r.stale %}<span class="chip vieux">périmé</span>{% endif %}
+  </div>
+
+  {% if r.stopped_at %}<p class="arret">{{ r.stopped_at }}</p>{% endif %}
+
+  {% if r.blockers %}
+  <div class="bloque">
+    <h2>Bloquant</h2>
+    <ul>{% for b in r.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <h2>Ensuite</h2>
+  {% if r.next %}
+  <ul>{% for n in r.next %}<li>{{ n }}</li>{% endfor %}</ul>
+  {% else %}
+  <p class="vide">Rien en cours.</p>
+  {% endif %}
+
+  <footer>{{ r.age_texte }}</footer>
+</section>
+{% endfor %}
+</body>
+</html>

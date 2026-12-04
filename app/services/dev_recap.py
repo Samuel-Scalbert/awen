@@ -106,8 +106,24 @@ def _age_days(recap):
     return (datetime.now(timezone.utc) - updated).total_seconds() / 86400
 
 
-def load_recaps():
-    """Tous les récaps, le plus récemment mis à jour d'abord."""
+def age_texte(age_days):
+    """« il y a 3 h », pour le pied de la carte."""
+    if age_days is None:
+        return ""
+    heures = age_days * 24
+    if heures < 1:
+        return "à l'instant"
+    if heures < 24:
+        return f"il y a {int(heures)} h"
+    return f"il y a {int(age_days)} j"
+
+
+def load_recaps(project=None):
+    """Tous les récaps, le plus récemment mis à jour d'abord.
+
+    `project` n'en garde qu'un, casse ignorée : on le tape sur un clavier de
+    téléphone, dans la configuration d'un widget.
+    """
     recaps = []
     for f in sorted(recaps_dir().glob("*.json")):
         try:
@@ -119,7 +135,10 @@ def load_recaps():
         age = _age_days(recap)
         recap["age_days"] = round(age, 1) if age is not None else None
         recap["stale"] = age is not None and age > STALE_AFTER_DAYS
+        recap["age_texte"] = age_texte(age)
         recaps.append(recap)
+    if project:
+        recaps = [r for r in recaps if str(r.get("project", "")).lower() == project.lower()]
     recaps.sort(key=lambda r: r.get("updated") or "", reverse=True)
     return recaps
 
@@ -165,11 +184,9 @@ def board_text(width=34, max_next=2, project=None):
     tape « keychain_manon » sur un clavier de téléphone.
     """
     width = max(LARGEUR_MIN, min(int(width), LARGEUR_MAX))
-    recaps = load_recaps()
-    if project:
-        recaps = [r for r in recaps if str(r.get("project", "")).lower() == project.lower()]
-        if not recaps:
-            return _fit(f"Pas de recap pour {project}.", width)
+    recaps = load_recaps(project)
+    if project and not recaps:
+        return _fit(f"Pas de recap pour {project}.", width)
     if not recaps:
         return "Aucun recap. Session Claude Code pas encore terminee ?"
 

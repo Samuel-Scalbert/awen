@@ -9,7 +9,7 @@ clé protège donc surtout d'une écriture accidentelle depuis le LAN.
 """
 import hmac
 
-from flask import Blueprint, Response, abort, current_app, jsonify, request
+from flask import Blueprint, Response, abort, current_app, jsonify, render_template, request
 
 from ..services.dev_recap import board_text, load_recaps, save_recap
 
@@ -54,5 +54,19 @@ def get_board():
     # ?largeur=50 pour un widget plus large ; hors bornes, ramené à 20..120.
     # ?projet=awen pour un widget par projet.
     largeur = request.args.get("largeur", default=34, type=int) or 34
-    projet = (request.args.get("projet") or "").strip() or None
-    return Response(board_text(width=largeur, project=projet), mimetype="text/plain; charset=utf-8")
+    return Response(board_text(width=largeur, project=_projet()), mimetype="text/plain; charset=utf-8")
+
+
+@bp.route("/carte")
+def get_carte():
+    """La carte HTML d'un projet (ou de tous), pour un widget « Custom HTML »
+    de PhoneBox réglé sur une adresse web : le téléphone la charge lui-même,
+    le texte y revient à la ligne au lieu de sortir du bloc comme dans le
+    widget Command. ?key= obligatoire ici, un cadre ne pose pas d'en-tête."""
+    _check_key()
+    projet = _projet()
+    return render_template("dev_carte.html", recaps=load_recaps(projet), projet=projet)
+
+
+def _projet():
+    return (request.args.get("projet") or "").strip() or None

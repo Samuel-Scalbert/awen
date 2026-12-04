@@ -117,6 +117,25 @@ class DevRecapTest(unittest.TestCase):
             tous = self.client.get(url + CLE).get_data(as_text=True)
             self.assertTrue(all(n in tous for n in ("awen", "ASVP_STATOR", "Keychain_Manon")))
 
+    def test_la_carte_html(self):
+        self.poster({"project": "awen", "branch": "main", "dirty": 2,
+                     "next": ["Relancer <install> pour les deux autres projets"],
+                     "blockers": ["Verifier le bilan de dimanche"]})
+        self.poster({"project": "ASVP_STATOR", "next": ["autre chose"]})
+        self.assertEqual(self.client.get("/api/dev/carte?projet=awen").status_code, 401)
+        r = self.client.get("/api/dev/carte?projet=AWEN&key=" + CLE)
+        self.assertEqual(r.status_code, 200)
+        page = r.get_data(as_text=True)
+        self.assertIn("<h1>awen</h1>", page)
+        self.assertIn("2 fich. modifiés", page)
+        self.assertIn("Relancer &lt;install&gt;", page)          # échappé
+        self.assertIn("Verifier le bilan de dimanche", page)
+        self.assertIn("instant", page)
+        self.assertNotIn("ASVP_STATOR", page)
+        self.assertIn("Pas de récap pour autre", self.client.get("/api/dev/carte?projet=autre&key=" + CLE).get_data(as_text=True))
+        tous = self.client.get("/api/dev/carte?key=" + CLE).get_data(as_text=True)
+        self.assertEqual(tous.count('<section class="projet'), 2)
+
     def test_aucun_recap(self):
         self.assertIn("Aucun recap", self.client.get("/api/dev/board?key=" + CLE).get_data(as_text=True))
 
