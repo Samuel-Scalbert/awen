@@ -152,16 +152,24 @@ def _plier(prefixe, texte, width):
     return lignes
 
 
-def board_text(width=34, max_next=2):
+def board_text(width=34, max_next=2, project=None):
     """Rendu texte compact, pour le widget Command de PhoneBox.
 
     Pré-formaté ici et pas côté téléphone : le widget ne sait qu'afficher la
     sortie d'une commande, et une seule requête HTTP coûte moins qu'un bout
     de logique à maintenir sur l'Android. Les tâches reviennent à la ligne ;
     `width` suit la largeur du widget (paramètre `largeur` de la route).
+
+    `project` ne garde qu'un projet, pour un widget par projet : un seul
+    bloc pour tous finit coupé en bas sur le téléphone. Casse ignorée, on
+    tape « keychain_manon » sur un clavier de téléphone.
     """
     width = max(LARGEUR_MIN, min(int(width), LARGEUR_MAX))
     recaps = load_recaps()
+    if project:
+        recaps = [r for r in recaps if str(r.get("project", "")).lower() == project.lower()]
+        if not recaps:
+            return _fit(f"Pas de recap pour {project}.", width)
     if not recaps:
         return "Aucun recap. Session Claude Code pas encore terminee ?"
 

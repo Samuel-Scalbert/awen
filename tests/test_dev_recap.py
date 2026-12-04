@@ -102,6 +102,21 @@ class DevRecapTest(unittest.TestCase):
         self.assertTrue(all(len(l) <= 20 for l in etroit.splitlines()))      # ramené au minimum
         self.assertEqual(self.client.get("/api/dev/board?largeur=abc&key=" + CLE).status_code, 200)
 
+    def test_un_seul_projet(self):
+        for nom in ("awen", "ASVP_STATOR", "Keychain_Manon"):
+            self.poster({"project": nom, "next": [f"suite de {nom}"]})
+        tableau = self.client.get("/api/dev/board?projet=keychain_manon&key=" + CLE).get_data(as_text=True)
+        self.assertTrue(tableau.startswith("Keychain_Manon"))
+        self.assertIn("suite de Keychain_Manon", tableau)
+        self.assertNotIn("awen", tableau)
+        self.assertNotIn("ASVP", tableau)
+        inconnu = self.client.get("/api/dev/board?projet=autre&key=" + CLE).get_data(as_text=True)
+        self.assertEqual(inconnu, "Pas de recap pour autre.")
+        # Sans projet, ou projet vide : tous.
+        for url in ("/api/dev/board?key=", "/api/dev/board?projet=&key="):
+            tous = self.client.get(url + CLE).get_data(as_text=True)
+            self.assertTrue(all(n in tous for n in ("awen", "ASVP_STATOR", "Keychain_Manon")))
+
     def test_aucun_recap(self):
         self.assertIn("Aucun recap", self.client.get("/api/dev/board?key=" + CLE).get_data(as_text=True))
 

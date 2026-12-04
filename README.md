@@ -266,7 +266,7 @@ widget PhoneBox affiche sur le téléphone.
 | ----- | ---- |
 | `POST /api/dev/recap` | Reçoit le récap d'un projet (un fichier par projet, écrasé) |
 | `GET /api/dev/recaps` | Tous les récaps en JSON, avec leur âge et un drapeau `stale` |
-| `GET /api/dev/board`  | Rendu texte de 34 colonnes, pour le widget Command de PhoneBox |
+| `GET /api/dev/board`  | Rendu texte de 34 colonnes, pour le widget Command de PhoneBox ; `?projet=awen` n'en garde qu'un |
 
 Clé `DEV_API_KEY` en en-tête `X-API-Key` ou en `?key=` (le widget lance une
 commande, pas un client qui pose des en-têtes). Les récaps sont des fichiers
@@ -287,8 +287,10 @@ setx AWEN_DEV_API_KEY "<la DEV_API_KEY du .env serveur>"    # une fois
 
 La copie de `dev-recap.ps1` qu'appellent les hooks est celle de
 `C:\Users\User\awen\scripts` (le clone hors d'AppData) ; celle-ci est la
-version suivie par git. Widget PhoneBox **Command**, toutes les 300 s :
-`Invoke-RestMethod -Uri "http://192.168.1.32:5000/api/dev/board?key=<DEV_API_KEY>"`.
+version suivie par git. Un widget PhoneBox **Command** par projet, toutes
+les 300 s (un seul bloc pour les trois est coupé en bas de l'écran) :
+`Invoke-RestMethod -Uri "http://192.168.1.32:5000/api/dev/board?projet=awen&key=<DEV_API_KEY>"`,
+puis `projet=ASVP_STATOR` et `projet=Keychain_Manon`.
 
 ## Déploiement serveur (Docker)
 
