@@ -39,6 +39,8 @@ class CoachHebdoTest(unittest.TestCase):
         for m in (WeeklyBrief, CoachDecision, ExerciseNote, ExerciseSet, Workout):
             m.query.delete()
         db.session.commit()
+        coach_hebdo._etat.clear()
+        coach_hebdo._etat["etat"] = "repos"
         self.pe = (ProgramExercise.query
                    .filter(ProgramExercise.active.is_(True),
                            ProgramExercise.block == "force",
@@ -231,7 +233,8 @@ class CoachHebdoTest(unittest.TestCase):
             b, _ = coach_hebdo.generer(DIMANCHE)
         client = self.app.test_client()
         page = client.get("/coach/").get_data(as_text=True)
-        self.assertIn("Bilan du dimanche", page)
+        self.assertIn("Bilan de la semaine", page)
+        self.assertIn("/coach/bilan/demander", page)
         self.assertIn("Commence par les jambes.", page)
         self.assertIn("Mercredi, absent ou séance sautée ?", page)
         accueil = client.get("/").get_data(as_text=True)
@@ -249,6 +252,75 @@ class CoachHebdoTest(unittest.TestCase):
         self.assertIn("Modifier ma réponse", page)
         self.assertNotIn("Une question t",
                          client.get("/").get_data(as_text=True))
+
+    # -- le bouton ----------------------------------------------------------
+
+    def _fil_immediat(self):
+        """Le fil du bilan, exécuté sur-le-champ : le test lit le résultat."""
+        class Fil:
+            def __init__(self, target, args=(), daemon=None):
+                self.target, self.args = target, args
+
+            def start(self):
+                self.target(*self.args)
+        return mock.patch.object(coach_hebdo.threading, "Thread", Fil)
+
+    def test_le_bouton_ecrit_le_bilan_en_fond(self):
+        client = self.app.test_client()
+        self.assertEqual(client.get("/coach/bilan/etat").get_json()["etat"],
+                         "repos")
+        with self._fil_immediat(), mock.patch.object(
+                coach_hebdo, "_demander", return_value=self._reponse()):
+            r = client.post("/coach/bilan/demander",
+                            headers={"Accept": "application/json"})
+        self.assertEqual(r.get_json()["etat"], "en_cours")
+        e = client.get("/coach/bilan/etat").get_json()
+        self.assertEqual(e["etat"], "fini")
+        self.assertIsNone(e["erreur"])
+        self.assertEqual(WeeklyBrief.query.count(), 1)
+
+        # Sans script, le formulaire renvoie sur la page.
+        with self._fil_immediat(), mock.patch.object(
+                coach_hebdo, "_demander", return_value=self._reponse()):
+            r = client.post("/coach/bilan/demander")
+        self.assertEqual(r.status_code, 302)
+
+    def test_un_second_appui_ne_relance_rien(self):
+        coach_hebdo._etat.update(etat="en_cours", debut="2026-12-06T16:00:00")
+        with mock.patch.object(coach_hebdo.threading, "Thread") as fil:
+            e = coach_hebdo.demander(DIMANCHE)
+        fil.assert_not_called()
+        self.assertEqual(e["debut"], "2026-12-06T16:00:00")
+        page = self.app.test_client().get("/coach/").get_data(as_text=True)
+        self.assertIn("data-reflechit", page)
+
+    def test_claude_en_panne_garde_le_bon_bilan(self):
+        with mock.patch.object(coach_hebdo, "_demander",
+                               return_value=self._reponse()):
+            coach_hebdo.generer(DIMANCHE)
+        with self._fil_immediat(), mock.patch.object(
+                coach_hebdo, "_demander",
+                side_effect=coach_hebdo.CoachHebdoErreur("limite atteinte")):
+            coach_hebdo.demander(DIMANCHE)
+        e = coach_hebdo.etat()
+        self.assertEqual(e["etat"], "erreur")
+        self.assertIn("limite atteinte", e["erreur"])
+        b = WeeklyBrief.query.one()
+        self.assertEqual(b.source, "claude")
+
+    def test_refaire_le_bilan_garde_la_reponse(self):
+        with mock.patch.object(coach_hebdo, "_demander",
+                               return_value=self._reponse()):
+            b, _ = coach_hebdo.generer(DIMANCHE)
+        coach_hebdo.repondre(b, "Absent, j'étais malade.")
+        with mock.patch.object(coach_hebdo, "_demander", return_value=self._reponse(
+                question="Autre question ?")) as appel:
+            b, _ = coach_hebdo.generer(DIMANCHE, refaire=True)
+        self.assertEqual(appel.call_args[0][0]["deja_repondu"],
+                         {"question": "Mercredi, absent ou séance sautée ?",
+                          "reponse": "Absent, j'étais malade."})
+        self.assertEqual(b.question, "Mercredi, absent ou séance sautée ?")
+        self.assertEqual(b.reponse, "Absent, j'étais malade.")
 
 
 if __name__ == "__main__":

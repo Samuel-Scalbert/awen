@@ -19,7 +19,7 @@ Assistant personnel auto-hébergé pour reprendre la muscu, gérer le meal prep 
 - [Lettres de motivation](#lettres-de-motivation)
 - [Levées de fonds et mails de prospection](#levées-de-fonds-et-mails-de-prospection)
 - [Rappel de séance dans Google Agenda](#rappel-de-séance-dans-google-agenda)
-- [Bilan du dimanche](#bilan-du-dimanche)
+- [Bilan de la semaine](#bilan-de-la-semaine)
 - [Récaps de session Claude Code](#récaps-de-session-claude-code)
 - [Dépannage](#dépannage)
 - [Roadmap](#roadmap)
@@ -221,11 +221,19 @@ La clé reste dans `data/`, que git ignore. Tant qu'elle manque, le même
 rappel reste disponible en agenda à s'abonner, `/calendar/rappels.ics`, qui
 demande Tailscale sur le téléphone.
 
-## Bilan du dimanche
+## Bilan de la semaine
 
-Chaque dimanche à 20 h, Claude relit la semaine d'entraînement et prépare la
-suivante. Le bilan s'affiche en haut de la page Coach, et ses consignes pour
-la prochaine séance sur l'accueil.
+Le bouton « Demander le bilan » de la page Coach (« Mettre à jour le bilan »
+quand il existe déjà) fait relire la semaine d'entraînement à Claude, qui
+prépare la suivante. Le bilan s'affiche en haut de la page Coach, et ses
+consignes pour la prochaine séance sur l'accueil. Il n'y a plus d'horaire :
+on le demande quand on veut, en général le dimanche soir.
+
+Pendant la minute ou les trois minutes de réflexion, la page tire au hasard
+une scène animée (le coach qui soulève, court, secoue son shaker…) et fait
+tourner des phrases. Pour ajouter des GIF au tirage, les poser dans
+`app/static/img/coach/` (`.gif`, `.webp`, `.png`, `.jpg`) : ils ont autant de
+chances qu'une scène maison.
 
 Le coach à règles et la double progression règlent déjà les charges ; le
 bilan fait ce qu'ils ne savent pas faire : lire les commentaires de salle,
@@ -240,21 +248,24 @@ qu'il lit et le tri de sa réponse dans `app/services/coach_hebdo.py`. Claude
 Code tourne avec l'abonnement, comme pour les lettres (une minute environ).
 Sans réponse, le bilan reprend les observations du coach à règles.
 
+Le bilan s'écrit dans un fil en arrière-plan (gunicorn coupe une requête à
+120 s), et la page demande `/coach/bilan/etat` toutes les deux secondes.
+Relancer le bilan d'une semaine garde la réponse déjà donnée à la question
+du coach, et la lui transmet.
+
 ```bash
-./scripts/install-coach-hebdo.sh                         # une fois, sur le serveur
-docker exec awen flask --app run coach-hebdo             # à la main
+docker exec awen flask --app run coach-hebdo             # sans la page
 docker exec awen flask --app run coach-hebdo --refaire   # réécrire celui de la semaine
-journalctl -u awen-coach-hebdo.service -n 20             # ce qu'il a dit
 ```
 
-Chaque bilan pose aussi un rappel « Awen : lis le bilan du coach » dans
-l'agenda Google « Awen » (le même que le rappel de séance), le lundi à 9 h
+Lancé par cette commande, le bilan pose aussi un rappel « Awen : lis le
+bilan du coach » dans l'agenda Google « Awen », le lundi à 9 h
 (`COACH_RAPPEL_HEURE`), avec la question du coach dans sa description. Il
 disparaît dès que la question a sa réponse. `--rappel` le repose pour le
-dernier bilan.
+dernier bilan. Le bouton n'en pose pas : le bilan est déjà sous les yeux.
 
-Le dimanche, il relit la semaine qui s'achève ; lancé un autre jour (serveur
-éteint dimanche, rattrapé au démarrage), la dernière semaine complète.
+Le dimanche, il relit la semaine qui s'achève ; un autre jour, la dernière
+semaine complète.
 
 ## Récaps de session Claude Code
 

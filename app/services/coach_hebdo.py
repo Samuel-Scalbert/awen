@@ -16,13 +16,14 @@ proposées passent par le bouton « Appliquer » de la page Coach, journalisé
 dans CoachDecision. Claude ne change jamais d'exercice : le schéma de sa
 réponse n'a pas de place pour ça.
 
-Lancé chaque dimanche soir sur le serveur (scripts/install-coach-hebdo.sh)
-par `flask --app run coach-hebdo`. Claude Code tourne avec l'abonnement,
-comme pour les lettres. S'il ne répond pas, le bilan se replie sur les
-observations du coach à règles : il y a toujours quelque chose à lire lundi.
+Lancé à la demande, par le bouton de la page Coach (voir `demander`), ou
+à la main par `flask --app run coach-hebdo`. Claude Code tourne avec
+l'abonnement, comme pour les lettres. S'il ne répond pas, le bilan se
+replie sur les observations du coach à règles.
 """
 import json
 import re
+import threading
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -96,9 +97,9 @@ class CoachHebdoErreur(Exception):
 def semaine_relue(today=None):
     """Le lundi de la semaine à relire.
 
-    Le dimanche, c'est la semaine qui s'achève. Un autre jour (le serveur
-    était éteint dimanche soir et le timer rattrape lundi matin, ou on le
-    lance à la main), c'est la dernière semaine complète.
+    Le dimanche, c'est la semaine qui s'achève. Un autre jour, c'est la
+    dernière semaine complète : demandé un mercredi, le bilan relit la
+    semaine précédente, pas les deux séances de la semaine en cours.
     """
     today = today or date.today()
     demain = today + timedelta(days=1)
@@ -279,6 +280,15 @@ def _precedent(lundi):
     }
 
 
+def _deja_repondu(lundi):
+    """Le bilan de cette semaine est réécrit (bouton « Mettre à jour ») et
+    Samuel a déjà répondu à sa question : la réponse vaut pour celui-ci."""
+    b = WeeklyBrief.query.filter_by(semaine=lundi).first()
+    if b is None or not (b.question and b.reponse):
+        return None
+    return {"question": b.question, "reponse": b.reponse}
+
+
 def _cycle(lundi):
     """Les semaines de décharge conseillées par les bilans passés."""
     briefs = (WeeklyBrief.query.filter(WeeklyBrief.semaine < lundi)
@@ -319,6 +329,7 @@ def dossier(lundi, today=None):
         "decisions_de_charge": _decisions(_debut(lundi)),
         "prochaines_seances": _a_venir(dimanche),
         "bilan_precedent": _precedent(lundi),
+        "deja_repondu": _deja_repondu(lundi),
         "cycle": _cycle(lundi),
     }
 
@@ -447,10 +458,80 @@ def generer(today=None, refaire=False):
         db.session.add(b)
     b.created_at = datetime.now()
     b.source, b.contenu, b.erreur = source, contenu, erreur
-    if question != (b.question or ""):
+    # Une question qui a sa réponse reste : réécrire le bilan ne doit pas
+    # effacer ce que Samuel a tapé (Claude l'a lue dans `deja_repondu`).
+    if question != (b.question or "") and not b.reponse:
         b.question, b.reponse, b.repondu_at = question, None, None
     db.session.commit()
     return b, True
+
+
+# --------------------------------------------------------------------------
+# Le bouton de la page Coach
+#
+# Plus de timer : Samuel demande le bilan quand il veut. Claude Code met une
+# à trois minutes et gunicorn coupe une requête à 120 s : le bilan s'écrit
+# dans un fil, et la page demande l'état toutes les deux secondes. Gunicorn
+# tourne avec un seul processus (voir le Dockerfile) : l'état tient dans une
+# variable. Un redémarrage l'efface avec le fil qu'il suivait, si bien que
+# rien ne peut rester « en cours » pour toujours.
+
+_verrou = threading.Lock()
+_etat = {"etat": "repos"}
+
+
+def etat():
+    """repos, en_cours, fini ou erreur ; avec l'heure de départ et l'erreur."""
+    with _verrou:
+        return dict(_etat)
+
+
+def demander(today=None):
+    """Lance l'écriture du bilan en arrière-plan et renvoie l'état.
+
+    Un second appui pendant que le coach réfléchit ne relance rien. Le bilan
+    de la semaine est toujours réécrit : c'est ce qu'on attend d'un bouton
+    « mettre à jour ». Si Claude échoue, un bon bilan déjà écrit est gardé.
+    """
+    today = today or date.today()
+    with _verrou:
+        if _etat["etat"] == "en_cours":
+            return dict(_etat)
+        _etat.clear()
+        _etat.update(etat="en_cours",
+                     debut=datetime.now().isoformat(timespec="seconds"),
+                     semaine=semaine_relue(today).isoformat())
+        en_cours = dict(_etat)
+    app = current_app._get_current_object()
+    threading.Thread(target=_ecrire, args=(app, today), daemon=True).start()
+    return en_cours
+
+
+def _ecrire(app, today):
+    # Quoi qu'il arrive, l'état sort de « en_cours » : la page attendrait
+    # sinon jusqu'au prochain redémarrage.
+    fin = {"etat": "erreur", "erreur": "Le bilan s'est interrompu."}
+    try:
+        with app.app_context():
+            try:
+                b, _ = generer(today, refaire=True)
+                fin = {"etat": "fini", "source": b.source,
+                       "erreur": ("Claude n'a pas répondu ({}) : ce bilan "
+                                  "reprend les règles seules.".format(b.erreur)
+                                  if b.source == "regles" else None)}
+            except CoachHebdoErreur as e:
+                fin = {"etat": "erreur",
+                       "erreur": "Claude n'a pas répondu ({}) : le bilan "
+                                 "précédent est gardé.".format(e)}
+            except Exception as e:           # base, dossier : un vrai bug
+                app.logger.exception("bilan du coach")
+                fin = {"etat": "erreur",
+                       "erreur": "Le bilan a planté : {}".format(e)}
+            finally:
+                db.session.remove()
+    finally:
+        with _verrou:
+            _etat.update(fin, fin=datetime.now().isoformat(timespec="seconds"))
 
 
 # --------------------------------------------------------------------------
@@ -508,8 +589,9 @@ def repondre(b, texte):
 # --------------------------------------------------------------------------
 # Le rappel dans l'agenda Google « Awen »
 #
-# Le bilan s'écrit le dimanche soir ; personne ne va le chercher s'il ne sait
-# pas qu'il existe. Un évènement « lis le bilan du coach » le lundi matin,
+# Seulement pour un bilan lancé à la main (`flask --app run coach-hebdo`) :
+# le bouton de la page Coach n'en pose pas, le bilan est déjà sous les yeux.
+# Personne ne va chercher un bilan s'il ne sait pas qu'il existe. Un évènement « lis le bilan du coach » le lundi matin,
 # avec la question du coach dans sa description, fait sonner le téléphone.
 # Il disparaît dès que la question a sa réponse.
 
@@ -569,7 +651,7 @@ def retirer_rappel(b):
               help="Seulement (re)poser le rappel du dernier bilan dans l'agenda.")
 @with_appcontext
 def commande(refaire, rappel):
-    """Écrit le bilan du dimanche (lancé par le timer du serveur)."""
+    """Écrit le bilan de la semaine, comme le bouton de la page Coach."""
     if rappel:
         b = WeeklyBrief.query.order_by(WeeklyBrief.semaine.desc()).first()
         if b is None:

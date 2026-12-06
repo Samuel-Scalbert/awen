@@ -212,7 +212,7 @@ def _proposition(pe, pts, bilan):
     for p in bilan:
         if p["exercise"].id == pe.id and not p["faite"]:
             return {"new_weight": p["new_weight"], "raison": p["raison"],
-                    "journal": "Bilan du dimanche — " + p["raison"]}
+                    "journal": "Bilan de la semaine — " + p["raison"]}
     for a in coach.conseils(pe):
         if (a.get("action") == "set_weight"
                 and not _proche(a["new_weight"], pe.weight_kg)):

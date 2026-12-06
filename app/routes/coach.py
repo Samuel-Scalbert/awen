@@ -1,13 +1,29 @@
 """Page du coach : observations, application des conseils, assiduité."""
-from datetime import date
+from datetime import date, timedelta
+from pathlib import Path
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import (Blueprint, current_app, flash, jsonify, redirect,
+                   render_template, request, url_for)
 
 from ..models import CoachDecision, WeeklyBrief, db
 from ..services import attendance, charges, coach, coach_hebdo
 from ..services.progression import DU_COACH
 
 bp = Blueprint("coach", __name__, url_prefix="/coach")
+
+# Pendant que le coach réfléchit, la page tire une animation au hasard parmi
+# les siennes et les GIF posés dans ce dossier (static/img/coach/).
+GIFS = ("img", "coach")
+EXTENSIONS = {".gif", ".webp", ".png", ".jpg", ".jpeg"}
+
+
+def _gifs():
+    dossier = Path(current_app.static_folder, *GIFS)
+    if not dossier.is_dir():
+        return []
+    return sorted(url_for("static", filename="/".join(GIFS + (f.name,)))
+                  for f in dossier.iterdir()
+                  if f.suffix.lower() in EXTENSIONS)
 
 
 @bp.route("/")
@@ -16,6 +32,7 @@ def dashboard():
     recap = coach.weekly_recap()
 
     bilan = coach_hebdo.dernier()
+    lundi = coach_hebdo.semaine_relue()
     precedent = (WeeklyBrief.query.filter(WeeklyBrief.semaine < bilan.semaine)
                  .order_by(WeeklyBrief.semaine.desc()).first() if bilan else None)
     return render_template(
@@ -25,7 +42,28 @@ def dashboard():
         attendance=attendance.summary(),
         decisions=CoachDecision.query.order_by(
             CoachDecision.created_at.desc()).limit(15).all(),
-        du_coach=DU_COACH)
+        du_coach=DU_COACH, semaine_relue=(lundi, lundi + timedelta(days=6)),
+        reflechit=coach_hebdo.etat()["etat"] == "en_cours", gifs=_gifs())
+
+
+def _veut_json():
+    acc = request.accept_mimetypes
+    return acc.best_match(["application/json", "text/html"]) == "application/json"
+
+
+@bp.route("/bilan/demander", methods=["POST"])
+def ask_brief():
+    """Le bouton « Mettre à jour le bilan » : le coach réfléchit en fond."""
+    e = coach_hebdo.demander()
+    if _veut_json():
+        return jsonify(e)
+    flash("Le coach réfléchit : recharge la page dans deux minutes.")
+    return redirect(url_for("coach.dashboard", _anchor="bilan"))
+
+
+@bp.route("/bilan/etat")
+def brief_state():
+    return jsonify(coach_hebdo.etat())
 
 
 @bp.route("/appliquer", methods=["POST"])

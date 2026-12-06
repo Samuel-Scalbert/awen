@@ -12,11 +12,31 @@
   </div>
 </div>
 
+<section class="bilan" id="bilan">
+  <h3 class="section-title">Bilan de la semaine</h3>
+
+  {# Le bilan ne s'écrit plus tout seul le dimanche : on le demande ici.
+     Sans script, le formulaire part quand même ; la page dit de recharger. #}
+  <div class="bilan-demande" data-bilan-demande
+       data-etat="{{ url_for('coach.brief_state') }}"
+       data-gifs='{{ gifs|tojson }}'{% if reflechit %} data-reflechit{% endif %}>
+    <form method="post" action="{{ url_for('coach.ask_brief') }}">
+      <button type="submit">🧠 {{ 'Mettre à jour le bilan' if bilan and bilan.semaine == semaine_relue[0] else 'Demander le bilan' }}</button>
+    </form>
+    <p class="muted"><small>Semaine du {{ semaine_relue[0].strftime('%d/%m') }}
+      au {{ semaine_relue[1].strftime('%d/%m') }} · une à trois minutes de réflexion</small></p>
+  </div>
+  <div class="coach-reflexion" data-reflexion hidden aria-live="polite">
+    <div class="reflexion-scene" data-scene></div>
+    <p class="reflexion-texte" data-texte></p>
+    <p class="muted reflexion-chrono"><small data-chrono></small></p>
+  </div>
+  <p class="advice alert reflexion-erreur" data-erreur hidden></p>
+
 {% if bilan %}
 {% set c = bilan.contenu %}
-<section class="bilan" id="bilan">
-  <h3 class="section-title">Bilan du dimanche</h3>
   <p class="muted bilan-semaine">Semaine du {{ bilan.semaine.strftime('%d/%m') }}
+    · écrit le {{ bilan.created_at.strftime('%d/%m à %Hh%M') }}
     {%- if bilan.source == 'regles' %} · Claude n'a pas répondu, ce bilan
     reprend seulement les observations des règles{% endif %}</p>
 
@@ -56,7 +76,7 @@
         <form method="post" action="{{ url_for('coach.apply') }}" data-sur-place="conseil">
           <input type="hidden" name="exercise_id" value="{{ p.exercise.id }}">
           <input type="hidden" name="new_weight" value="{{ p.new_weight }}">
-          <input type="hidden" name="reason" value="Bilan du dimanche — {{ p.raison }}">
+          <input type="hidden" name="reason" value="Bilan de la semaine — {{ p.raison }}">
           <input type="hidden" name="retour" value="bilan">
           <button type="submit">Appliquer : {{ p.exercise.weight_kg|charge(p.exercise) }}
             → {{ p.new_weight|charge(p.exercise) }}</button>
@@ -80,7 +100,7 @@
     {% if bilan.reponse %}
     <p class="bilan-recue">✅ Réponse reçue{{ bilan.repondu_at.strftime(' le %d/%m à %Hh%M') if bilan.repondu_at }} :
       « {{ bilan.reponse }} »</p>
-    <p class="muted"><small>Le coach la lira dans le bilan de dimanche soir,
+    <p class="muted"><small>Le coach la lira dans le prochain bilan,
       et te dira ce qu'il en fait.</small></p>
     <details>
       <summary>Modifier ma réponse</summary>
@@ -97,8 +117,10 @@
     {% endif %}
   </div>
   {% endif %}
-</section>
+{% else %}
+  <p class="muted">Pas de bilan récent : demande-le au coach.</p>
 {% endif %}
+</section>
 
 <h3 class="section-title">Cette semaine</h3>
 <ul class="stats">
