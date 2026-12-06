@@ -118,10 +118,10 @@ PPL_PROGRAM = [
      3, 12, 16, 5, 2.5, "Ancien max : 5×16 @ 7,5 kg"),
     ("pull", 1, "Low row", "low-row",
      4, 10, 15, 40, 2.5, "Ancien max : 5×15 @ 55 kg"),
-    ("pull", 2, "Tractions (assistées si besoin)", "tractions",
-     4, 6, 10, 45, -2.5,
-     "Charge = assistance, elle baisse quand tu progresses. "
-     "Ancien max : 5×13 assisté / 5×7 libre"),
+    ("pull", 2, "Tractions (machine)", "tractions",
+     4, 6, 10, 45, 2.5,
+     "Charge soulevée, pas d'assistance : elle monte quand le haut de la "
+     "fourchette passe."),
     ("pull", 3, "Tirage dos prise rapprochée", "tirage-rapproche",
      4, 10, 15, 22.5, 2.5, "Ancien max : 5×15-16 @ 30 kg"),
     ("pull", 4, "Curl marteau", "curl-marteau",
@@ -634,4 +634,32 @@ def apply_feedback_02dec():
             # La cible doit être celle du jour avant d'être bloquée.
             if (squat.weight_kg or 0) > to_kg(60, "lb"):
                 squat.weight_kg = to_kg(60, "lb")
+    db.session.commit()
+
+
+def apply_feedback_06dec():
+    """Retour du 06/12/2026 : les tractions ne sont pas assistées.
+
+    « Le coach pense que c'est de l'assistance mais non je soulève 45 kg. »
+    La machine se tire vers le bas : la charge affichée est soulevée, et
+    elle doit monter quand le haut de la fourchette passe. Avec un cran
+    négatif, chaque réussite la faisait baisser : 4×10 à 120 lb le 23/11
+    puis 4×10 à 110 lb le 02/12 l'avaient ramenée à 100 lb.
+
+    Le cran repasse en positif (10 lb), et la cible devient celle que la
+    double progression aurait donnée après le 4×10 à 110 lb du 02/12 :
+    120 lb, déjà tenue le 23/11. Appliqué une seule fois ; ne touche pas un
+    cran déjà positif.
+    """
+    if not _once("2026-12-06-tractions-chargees"):
+        return
+    pe = ProgramExercise.query.filter_by(slug="tractions",
+                                         session_type="pull").first()
+    if pe is not None and (pe.increment_kg or 0) < 0:
+        pe.increment_kg = abs(pe.increment_kg)
+        pe.name = "Tractions (machine)"
+        pe.notes = ("Charge soulevée, pas d'assistance : elle monte quand le "
+                    "haut de la fourchette passe.")
+        if pe.load_unit == "lb" and (pe.weight_kg or 0) < to_kg(120, "lb"):
+            pe.weight_kg = to_kg(120, "lb")
     db.session.commit()

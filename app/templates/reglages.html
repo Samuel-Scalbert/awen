@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_fiche.html" as fiche_html %}
+{% block title %}Réglages des machines | Awen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>⚙️ Réglages et astuces</h2>
+  <p class="sub">Comment régler chaque machine, se placer et bien faire la
+    répétition. Les machines changent d'une salle à l'autre : on aligne le
+    corps sur la machine, pas sur un numéro de cran. Note le tien dans le
+    commentaire de séance la première fois.</p>
+  <div class="page-links">
+    <a href="{{ url_for('workout.list_workouts') }}">← Salle</a>
+    <a href="{{ url_for('workout.programme') }}">📋 Programme</a>
+  </div>
+</div>
+
+<nav class="fiche-sommaire">
+  {% for st, exercises in groups if exercises %}
+  <a href="#seance-{{ st }}">{{ st|capitalize }}</a>
+  {% endfor %}
+</nav>
+
+{% for st, exercises in groups if exercises %}
+<h3 class="section-title" id="seance-{{ st }}">{{ st|capitalize }}</h3>
+{% for pe in exercises %}
+{% set f = fiche(pe.slug) %}
+<details class="fiche card" id="fiche-{{ pe.slug }}">
+  <summary>
+    <img class="fiche-demo" alt="" loading="lazy"
+         src="{{ url_for('static', filename='img/exercises/' ~ pe.slug ~ '-0.jpg') }}"
+         onerror="this.remove()">
+    <strong>{{ pe.name }}</strong>
+  </summary>
+  {% if f %}{{ fiche_html.corps(f) }}
+  {% else %}<p class="muted">Pas encore de fiche pour cet exercice.</p>{% endif %}
+</details>
+{% endfor %}
+{% endfor %}
+{% endblock %}

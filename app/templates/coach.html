@@ -104,13 +104,13 @@
       et te dira ce qu'il en fait.</small></p>
     <details>
       <summary>Modifier ma réponse</summary>
-      <form method="post" action="{{ url_for('coach.answer_brief', bilan_id=bilan.id) }}">
+      <form method="post" action="{{ url_for('coach.answer_brief', bilan_id=bilan.id) }}" data-sur-place="question">
         <textarea name="reponse" rows="2">{{ bilan.reponse }}</textarea>
         <button type="submit">Enregistrer la nouvelle réponse</button>
       </form>
     </details>
     {% else %}
-    <form method="post" action="{{ url_for('coach.answer_brief', bilan_id=bilan.id) }}">
+    <form method="post" action="{{ url_for('coach.answer_brief', bilan_id=bilan.id) }}" data-sur-place="question">
       <textarea name="reponse" rows="2" placeholder="Ta réponse, en une ligne" required></textarea>
       <button type="submit">Envoyer au coach</button>
     </form>

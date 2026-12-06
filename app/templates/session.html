@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_charts.html" as chart %}
 {% block title %}{{ 'Reprise' if mode == 'reprise' else 'Séance ' ~ workout.focus }} | Awen{% endblock %}
+{% import "_fiche.html" as fiche_html %}
 {% block content %}
 {#
   Une séance tient sur deux étages : la carte de tous les exercices, puis un
@@ -77,6 +78,14 @@
             {% if pe.notes %}<p class="exo-pe-notes">{{ pe.notes }}</p>{% endif %}
           </div>
         </header>
+
+        {% set f = fiche(pe.slug) %}
+        {% if f %}
+        <details class="exo-fiche">
+          <summary>Réglages et astuces</summary>
+          {{ fiche_html.corps(f) }}
+        </details>
+        {% endif %}
 
         {# Ce qu'il y a à faire, et qui l'a décidé : violet quand c'est le
            coach, neutre quand la charge vient de Samuel ou du programme. #}

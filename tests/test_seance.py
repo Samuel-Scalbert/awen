@@ -112,8 +112,10 @@ class SalleTest(unittest.TestCase):
             # Un cran de la pile, plus l'appoint s'il y en a un.
             v = charges.from_kg(pe.weight_kg, "lb") - (pe.load_extra or 0)
             self.assertAlmostEqual(v, round(v / cran) * cran, places=2, msg=pe.name)
+        # Les tractions se font sur une machine chargée (06/12/2026) : le
+        # cran monte la charge, comme ailleurs.
         tractions = self.pe("tractions")
-        self.assertAlmostEqual(tractions.increment_kg, -lb(10), places=3)
+        self.assertAlmostEqual(tractions.increment_kg, lb(10), places=3)
         self.assertEqual(self.pe("mollets").increment_kg, 0)
 
     def test_retours_du_20_octobre(self):
@@ -160,11 +162,17 @@ class SalleTest(unittest.TestCase):
         self.assertEqual(charges.label(lb(50), poulie), "22,5 kg")
         self.assertEqual(charges.from_display(15.8, poulie), lb(35))
         self.assertEqual(charges.from_display(22.5, poulie), lb(50))
-        self.assertEqual(charges.increment_steps(self.pe("tractions")), -1)
+        t = self.pe("tractions")
+        self.assertEqual(charges.increment_steps(t), 1)
+        t.increment_kg = -t.increment_kg     # machine d'assistance : un cran en moins
+        self.assertEqual(charges.increment_steps(t), -1)
+        t.increment_kg = -t.increment_kg
         self.assertEqual(charges.number(32.5), "32,5")
 
     def test_machine_en_kilos(self):
         pe = self.pe("tractions")
+        pe.increment_kg = -abs(pe.increment_kg)     # une machine d'assistance
+        db.session.commit()
         r = self.client.post("/workouts/programme/{}/machine".format(pe.id),
                              data={"load_unit": "kg", "load_step": "2.5"})
         self.assertTrue(r.get_json()["ok"])
@@ -172,6 +180,7 @@ class SalleTest(unittest.TestCase):
         self.assertEqual(pe.increment_kg, -2.5)                     # le signe reste
         self.assertEqual(round(pe.weight_kg / 2.5, 6) % 1, 0)       # sur un cran
         charges.set_machine(pe, "lb", 10)
+        pe.increment_kg = abs(pe.increment_kg)
         db.session.commit()
 
     # --- l'écran de la salle --------------------------------------------------

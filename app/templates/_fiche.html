@@ -1,0 +1,8 @@
+{# La fiche technique d'un exercice (services/fiches.py). #}
+{% macro corps(f) %}
+  {% for cle, titre in fiche_parties %}{% if f[cle] %}
+  <p class="fiche-titre">{{ titre }}</p>
+  <ul class="fiche-liste">{% for l in f[cle] %}<li>{{ l }}</li>{% endfor %}</ul>
+  {% endif %}{% endfor %}
+  {% if f.erreur %}<p class="fiche-erreur">⚠️ {{ f.erreur }}</p>{% endif %}
+{% endmacro %}

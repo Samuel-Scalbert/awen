@@ -308,6 +308,16 @@ def programme():
     return render_template("programme.html", groups=groups)
 
 
+@bp.route("/reglages")
+def reglages():
+    """Toutes les fiches techniques, séance par séance : régler la machine,
+    se placer, bien exécuter. Les mêmes s'ouvrent sous chaque exercice en
+    salle."""
+    groups = [(st, session_exercises(st, "plyo" if st == "plyo" else "force"))
+              for st in ("push", "pull", "legs", "plyo")]
+    return render_template("reglages.html", groups=groups)
+
+
 @bp.route("/programme/move/<int:pe_id>/<direction>", methods=["POST"])
 def move_exercise(pe_id, direction):
     """Monte ou descend un exercice dans sa séance.

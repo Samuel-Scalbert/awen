@@ -92,7 +92,16 @@ class ObjectifTest(unittest.TestCase):
 
     def test_blocage_sur_assistance(self):
         """Plus dur y veut dire moins d'assistance."""
-        pe = ProgramExercise.query.filter(ProgramExercise.increment_kg < 0).first()
+        # Plus aucun exercice du programme n'est assisté (les tractions sont
+        # chargées depuis le 06/12) : on en fait un, le temps du test.
+        pe = ProgramExercise.query.filter_by(slug="tractions").first()
+        avant = (pe.increment_kg, pe.weight_kg, pe.blocage)
+
+        def remet():
+            pe.increment_kg, pe.weight_kg, pe.blocage = avant
+            db.session.commit()
+        self.addCleanup(remet)
+        pe.increment_kg = -abs(pe.increment_kg)
         pe.weight_kg, pe.blocage = lb(110), "technique"
         apply_progression(self.seance(0, 110, [pe.rep_max] * pe.sets,
                                       focus="Pull", pe=pe))

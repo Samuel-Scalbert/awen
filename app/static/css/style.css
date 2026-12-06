@@ -2669,3 +2669,23 @@ button.ghost {
   .reflexion-scene *, .reflexion-scene *::after, .reflexion-texte { animation: none !important; }
   .sc-neurones .eclair, .sc-shaker .bulle { opacity: 1; }
 }
+
+/* Fiches techniques : sous chaque exercice en salle, et page Réglages. */
+.exo-fiche { margin: var(--s-2) 0 var(--s-3); padding: var(--s-2) var(--s-3);
+             background: var(--bg-sunken); border: 1px solid var(--border); }
+.exo-fiche > summary { color: var(--muted-strong); font-size: .92rem; }
+.exo-fiche[open] > summary { margin-bottom: var(--s-2); }
+.fiche-titre { margin: var(--s-3) 0 .2rem; font-weight: 600; font-size: .9rem; }
+.fiche-titre:first-of-type { margin-top: var(--s-1); }
+.fiche-liste { margin: 0; padding-left: 1.15rem; font-size: .9rem; line-height: 1.5; }
+.fiche-liste li { margin-bottom: .25rem; }
+.fiche-erreur { margin: var(--s-3) 0 var(--s-1); padding: .45rem .6rem;
+                border-left: 3px solid var(--warn); background: rgba(215, 180, 90, .08);
+                border-radius: 0 var(--r) var(--r) 0; font-size: .88rem; }
+.fiche { margin-bottom: var(--s-2); padding: var(--s-3) var(--s-4); }
+.fiche > summary { gap: var(--s-3); }
+.fiche[open] > summary { margin-bottom: var(--s-2); }
+.fiche-demo { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none; }
+.fiche-sommaire { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+.fiche-sommaire a { padding: .3rem .8rem; border: 1px solid var(--border-strong);
+                    border-radius: 999px; font-size: .9rem; }

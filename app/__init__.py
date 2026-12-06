@@ -24,6 +24,10 @@ def create_app(config_class=Config):
     app.jinja_env.filters["valeur"] = lambda kg, pe: "%g" % charges.shown(kg, pe)
     app.jinja_env.filters["cran"] = lambda pe: "%g" % charges.step_of(pe)
     app.jinja_env.filters["machine"] = charges.machine_label
+    # Réglages et astuces de chaque exercice : {% set f = fiche(pe.slug) %}.
+    from .services import fiches
+    app.jinja_env.globals["fiche"] = fiches.fiche
+    app.jinja_env.globals["fiche_parties"] = fiches.PARTIES
 
     from .routes.main import bp as main_bp
     from .routes.workout import bp as workout_bp
@@ -57,6 +61,7 @@ def create_app(config_class=Config):
         db.create_all()
         from .seed import (apply_feedback_20oct, apply_feedback_21oct,
                            merge_push_29oct, apply_feedback_02dec,
+                           apply_feedback_06dec,
                            apply_feedback_04nov,
                            apply_october_feedback,
                            apply_pull_feedback,
@@ -84,6 +89,7 @@ def create_app(config_class=Config):
         merge_push_29oct()
         apply_feedback_04nov()
         apply_feedback_02dec()
+        apply_feedback_06dec()
         # Rattrapage unique : la base est antérieure à la distinction entre
         # « raté » et « absent », et tous ses trous venaient d'absences. Ne
         # fait rien dès qu'une qualification existe — voir attendance.py.

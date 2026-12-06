@@ -48,6 +48,19 @@
     });
   }
 
+  // La réponse à la question du coach : le bloc est remplacé là où il est.
+  // Avant, la page rechargeait sur l'ancre #question et l'écran descendait
+  // tout seul. Le bloc garde sa hauteur le temps du remplacement, et le
+  // défilement est remis où il était.
+  function question(page) {
+    const avant = document.getElementById("question");
+    const apres = page.getElementById("question");
+    if (!avant || !apres) return false;
+    avant.className = apres.className;
+    avant.innerHTML = apres.innerHTML;      // du HTML rendu par notre serveur
+    return true;
+  }
+
   // Délégué : une ligne remplacée apporte de nouveaux formulaires.
   document.addEventListener("submit", async (e) => {
     const form = e.target.closest("form[data-sur-place]");
@@ -67,6 +80,10 @@
     }
     if (form.dataset.surPlace === "conseil") {
       conseil(form);
+    } else if (form.dataset.surPlace === "question") {
+      const y = window.scrollY;
+      if (!question(page)) { location.reload(); return; }
+      window.scrollTo({ top: y, behavior: "instant" });
     } else {
       const y = window.scrollY;
       if (!assiduite(form, page)) { location.reload(); return; }
