@@ -167,7 +167,7 @@ RECETTES = [
         ],
         conseil="La fiche la plus commentée de la sélection (890 avis). Plus de pâtes et de jambon "
                 "pour en faire un vrai repas. Version plus protéinée : la moitié de la crème "
-                "remplacée par du fromage blanc, comme le propose la fiche.",
+                "remplacée par du fromage blanc, comme le propose la fiche. Avec 150 à 200 g de légumes surgelés à côté (haricots verts, brocoli, poêlée) : la recette n'en a pas.",
         notes="3 jours au frigo ; réchauffer avec un trait de lait.",
     ),
     dict(
@@ -392,7 +392,7 @@ RECETTES = [
         **_750("Bonneau", "poulet-a-la-sauce-glacee-teriyaki-r11702",
                "https://www.750g.com/recettes-plats/viandes/blanches/poulet/", "4,8/5 · 15 avis"),
         ingredients=[
-            ("4 cuisses de poulet désossées (environ 700 g)", 700, "haut_cuisse"),
+            ("4 cuisses de poulet désossées (environ 700 g)", 700, "cuisse_poulet"),
             ("3 c. à s. d'huile", 30, "huile"),
             ("1 c. à c. de jus de gingembre frais", None, None),
             ("2 c. à s. de mirin", 30, "mirin"),
@@ -411,7 +411,7 @@ RECETTES = [
         ],
         conseil="Les cuisses coûtent moitié moins cher que les filets et restent moelleuses. Sans "
                 "mirin : 1 c. à s. de vinaigre de riz et 1 c. à c. de sucre. À l'airfryer : "
-                "18 min à 200 °C, puis laquer à la poêle.",
+                "18 min à 200 °C, puis laquer à la poêle. Avec 150 à 200 g de légumes surgelés à côté (haricots verts, brocoli, poêlée) : la recette n'en a pas.",
         notes="3 jours au frigo.",
     ),
     dict(
@@ -458,8 +458,9 @@ RECETTES = [
             "Creuser des puits, y casser les œufs, couvrir : 5 min à feu doux.",
             "Servir aussitôt.",
         ],
-        conseil="La fiche propose les œufs ou le jambon ; les deux ensemble font un repas à "
-                "40 g de protéines.",
+        conseil="La fiche propose les œufs ou le jambon ; les deux ensemble montent la part à "
+                "25 g de protéines. Pour un vrai repas de prise de masse, partager en 3 (≈ 730 kcal, "
+                "34 g de protéines) et ajouter 100 g de petits pois surgelés.",
         notes="À manger tout de suite, à cause des œufs.",
     ),
     dict(
@@ -652,8 +653,9 @@ RECETTES = [
             "Crème par-dessus, reblochon coupé en deux dans l'épaisseur, croûte vers le haut.",
             "Au four à 200 °C jusqu'à ce que ça gratine, 20 à 25 min.",
         ],
-        conseil="La bombe calorique de la liste, autour de 1 000 kcal la part : pour les semaines "
-                "où le poids stagne. Une salade verte à côté.",
+        conseil="La bombe calorique de la liste, près de 800 kcal la part en 4 (plus de 1 000 "
+                "en 3), mais très riche en graisses saturées : de temps en temps, pour les semaines "
+                "où le poids stagne, avec une grosse salade verte.",
         notes="3 jours au frigo.",
     ),
     dict(
@@ -706,7 +708,7 @@ RECETTES = [
             "12 min au four à 180-190 °C, jusqu'à ce que ce soit bien doré.",
         ],
         conseil="La fiche compte un croque par personne ; pour un repas de prise de masse, c'est "
-                "deux. Avec une salade.",
+                "deux. Avec une salade. Avec 150 à 200 g de légumes surgelés à côté (haricots verts, brocoli, poêlée) : la recette n'en a pas.",
         notes="Se mange chaud.",
     ),
     dict(
@@ -762,7 +764,9 @@ RECETTES = [
             "35 min à 180 °C ; laisser tiédir avant de démouler.",
         ],
         conseil="Coupée en 4 et non en 6 comme sur la fiche, c'est un vrai repas, avec une "
-                "salade. Se mange froide : le déjeuner à emporter.",
+                "salade. Se mange froide : le déjeuner à emporter. Très grasse (près des trois "
+                "quarts des calories) : une fois par semaine au plus. Plus légère : la moitié de la "
+                "crème remplacée par du lait et un œuf de plus. Avec 150 à 200 g de légumes surgelés à côté (haricots verts, brocoli, poêlée) : la recette n'en a pas.",
         notes="3 jours au frigo.",
     ),
     dict(
@@ -863,7 +867,7 @@ RECETTES = [
             "Moule à cake beurré, 40 min ; vérifier à la lame (un commentaire a dû prolonger).",
         ],
         conseil="Le snack salé idéal, qui se mange froid. Deux tranches et une salade font un "
-                "déjeuner.",
+                "déjeuner. Avec 150 à 200 g de légumes surgelés à côté (haricots verts, brocoli, poêlée) : la recette n'en a pas.",
         notes="4 jours au frigo.",
     ),
     dict(
@@ -888,7 +892,7 @@ RECETTES = [
             "15 min au four ; riz beurré à côté.",
         ],
         conseil="Le cabillaud est très maigre : ce sont le riz beurré et l'huile qui font les "
-                "calories. Pavés surgelés pour le budget.",
+                "calories. Pavés surgelés pour le budget. Avec 150 à 200 g de légumes surgelés à côté (haricots verts, brocoli, poêlée) : la recette n'en a pas.",
         notes="2 jours au frigo.",
     ),
 
@@ -1101,8 +1105,9 @@ RECETTES = [
             "Beurre dans une poêle bien chaude, 2 à 3 min par face.",
             "Servir aussitôt, avec de la cannelle ou de la confiture.",
         ],
-        conseil="Le recyclage du pain rassis. Plus protéiné : la crème remplacée par du lait, et "
-                "2 œufs de plus.",
+        conseil="Le recyclage du pain rassis, mais pauvre en protéines et très gras : un "
+                "petit-déjeuner de week-end, pas un repas. Plus protéiné : la crème remplacée par du "
+                "lait, et 2 œufs de plus.",
         notes="Se mange chaud.",
     ),
     dict(
@@ -1127,7 +1132,8 @@ RECETTES = [
             "Ajouter abricots en dés et cranberries, laisser refroidir, mettre en bocal.",
         ],
         conseil="Une portion (environ 100 g) dans 250 ml de lait entier : un petit-déjeuner à "
-                "600 kcal sans effort, bien moins sucré qu'un granola du commerce.",
+                "600 kcal sans effort. Aussi sucré que les granolas du commerce les moins sucrés, "
+                "mais le sucre vient surtout des fruits secs.",
         notes="1 mois en bocal fermé.",
     ),
 

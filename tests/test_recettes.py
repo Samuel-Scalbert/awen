@@ -71,6 +71,15 @@ class LivreTest(unittest.TestCase):
         self.assertEqual(Recipe.query.filter_by(name="Pâtes carbonara").one().rating, 5)
         shake = Recipe.query.filter_by(name="Shake prise de masse").one()
         self.assertEqual(shake.category, "shakes")
+        # Une correction du livre arrive jusqu'à la base, sans toucher à la note.
+        carbo = Recipe.query.filter_by(name="Pâtes carbonara").one()
+        carbo.conseil, carbo.calories = "ancien conseil", 1
+        db.session.commit()
+        sync_recettes()
+        carbo = Recipe.query.filter_by(name="Pâtes carbonara").one()
+        self.assertNotEqual(carbo.conseil, "ancien conseil")
+        self.assertGreater(carbo.calories, 500)
+        self.assertEqual((carbo.rating, carbo.avis), (5, "Parfaite"))
 
     def test_filtrer_une_envie_de_pates(self):
         page = self.client.get("/meals/?cat=pates").get_data(as_text=True)
@@ -141,14 +150,23 @@ class PeseeTest(unittest.TestCase):
         auj = date(2027, 1, 20)
         self.assertIsNone(nutrition.bilan_pesees([], auj))
 
-        def serie(rythme):
-            # Trois pesées par semaine sur trois semaines, au rythme donné.
-            return [(auj - timedelta(days=j), 66 + rythme * (21 - j) / 7) for j in range(0, 21, 2)]
+        def serie(rythme, semaines=3):
+            # Trois pesées par semaine, au rythme donné, sur `semaines` semaines.
+            jours = semaines * 7
+            return [(auj - timedelta(days=j), 66 + rythme * (jours - j) / 7)
+                    for j in range(0, jours, 2)]
 
-        self.assertEqual(nutrition.bilan_pesees(serie(0.0), auj)["niveau"], "warn")
-        self.assertIn("ajoute 200", nutrition.bilan_pesees(serie(0.0), auj)["conseil"])
+        stagne = nutrition.bilan_pesees(serie(0.0), auj)
+        self.assertEqual(stagne["niveau"], "warn")
+        self.assertIn("ajoute 150 à 200 kcal", stagne["conseil"])
+        self.assertIn("attends deux semaines", stagne["conseil"])
         self.assertEqual(nutrition.bilan_pesees(serie(0.3), auj)["niveau"], "ok")
-        self.assertIn("Retire", nutrition.bilan_pesees(serie(0.9), auj)["conseil"])
+        # Le premier mois, une montée rapide est de l'eau : on ne coupe rien.
+        debut_rapide = nutrition.bilan_pesees(serie(0.7), auj)
+        self.assertEqual(debut_rapide["niveau"], "info")
+        self.assertIn("normal le premier mois", debut_rapide["conseil"])
+        # Ensuite, au-delà de 0,45 kg par semaine : on retire.
+        self.assertIn("Retire", nutrition.bilan_pesees(serie(0.6, semaines=8), auj)["conseil"])
         debut = nutrition.bilan_pesees([(auj - timedelta(days=1), 65.6)], auj)
         self.assertIsNone(debut["rythme"])
         self.assertEqual(debut["reste"], 4.4)

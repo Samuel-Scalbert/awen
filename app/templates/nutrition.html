@@ -71,12 +71,12 @@
   <li class="stat accent">
     <span class="stat-label">Cible /jour</span>
     <span class="stat-value">{{ '{:,}'.format(n.CIBLES.kcal).replace(',', ' ') }}<small>kcal</small></span>
-    <span class="stat-note">maintenance ~{{ '{:,}'.format(n.MAINTENANCE_KCAL).replace(',', ' ') }}, +350</span>
+    <span class="stat-note">maintenance ~{{ '{:,}'.format(n.MAINTENANCE_KCAL).replace(',', ' ') }}, +{{ n.CIBLES.kcal - n.MAINTENANCE_KCAL }}</span>
   </li>
   <li class="stat">
     <span class="stat-label">Protéines</span>
     <span class="stat-value">{{ n.CIBLES.proteines[0] }}-{{ n.CIBLES.proteines[1] }}<small>g</small></span>
-    <span class="stat-note">≈ 2 g par kilo, en 4-5 prises</span>
+    <span class="stat-note">≈ 1,7 à 2 g par kilo, en 4 prises</span>
   </li>
   <li class="stat">
     <span class="stat-label">Glucides</span>
@@ -90,40 +90,63 @@
   </li>
 </ul>
 <p class="muted"><small>Maintenance estimée par la formule de Mifflin-St Jeor (1,86 m,
-65,5 kg) avec 3 à 4 séances par semaine. C'est une estimation : la balance la corrige en
-deux semaines. Pas besoin de compter chaque jour ; les recettes du livre affichent leurs
+65,5 kg), travail de bureau et 3 séances par semaine. C'est une estimation à ±10 % : la
+balance la corrige en deux semaines. Cible volontairement dans le haut de la fourchette
+(+10 à 20 % de la maintenance, Iraki 2019) : avec un petit appétit, le risque est de ne pas
+manger assez, et le bilan te fera réduire si tu prends trop vite. Pas besoin de compter chaque jour ; les recettes du livre affichent leurs
 macros pour se repérer.</small></p>
 
 {# ------------------------------------------------------------ Conseils #}
 <h3 class="section-title">Les conseils du nutritionniste</h3>
 <ol class="conseils">
-  <li><strong>Le surplus fait tout.</strong> 300 à 400 kcal au-dessus de ta maintenance suffisent.
-    Viser +0,25 à 0,4 kg par semaine : plus vite, le surplus part surtout en gras, pas en muscle.</li>
-  <li><strong>Des protéines à chaque repas.</strong> 130 à 150 g par jour, en 4 ou 5 prises de
-    30 à 40 g. Au-delà de 1,6 g par kilo le gain devient faible ; viser 2 g/kg laisse de la marge
-    les jours où un repas saute.</li>
+  <li><strong>Le surplus fait tout.</strong> 300 à 450 kcal au-dessus de ta maintenance (10 à 20 %)
+    suffisent. Vise +0,2 à 0,35 kg par semaine : plus vite, une part croissante du surplus part en
+    gras, sans plus de muscle.</li>
+  <li><strong>Des protéines à chaque repas.</strong> 115 à 135 g par jour (1,7 à 2 g par kilo), en
+    4 prises de 25 à 40 g. Au-delà de 1,6 g par kilo le gain devient faible ; en manger plus coûte
+    cher et cale, l'inverse de ce qu'il te faut.</li>
   <li><strong>Manger à l'heure, pas à la faim.</strong> Avec un petit appétit, la faim ne viendra
     jamais assez souvent. Cinq prises à heure fixe, même petites, valent mieux que trois gros repas
     qui coupent l'appétit pour la suite.</li>
   <li><strong>Boire ses calories.</strong> Un shake de 700 kcal se boit en cinq minutes, l'assiette
-    équivalente prend une demi-heure. Lait entier partout, jamais écrémé.</li>
-  <li><strong>Densifier plutôt que grossir les portions.</strong> Huile d'olive, fromage, beurre de
-    cacahuète, crème : voir le tableau ci-dessous. Garde deux portions de légumes par jour pour la
-    digestion, mais ne les laisse pas remplir l'assiette à la place des féculents.</li>
-  <li><strong>Boire entre les repas plutôt que pendant.</strong> Un grand verre d'eau à table
-    remplit l'estomac pour rien. Bois beaucoup, mais entre les repas.</li>
-  <li><strong>Des glucides autour de la séance.</strong> Un repas avec féculents 2 à 3 h avant, le
-    shake dans l'heure qui suit.</li>
-  <li><strong>Dormir.</strong> 7 à 9 heures : le muscle se construit pendant la récupération, et le
-    manque de sommeil dérègle l'appétit.</li>
-  <li><strong>Compléments : facultatifs.</strong> La whey n'est qu'un aliment pratique (souvent la
-    protéine la moins chère au gramme). La créatine monohydrate (3 à 5 g par jour) est le complément
-    le mieux étudié pour la force et la masse, et elle ne coûte presque rien ; elle fait prendre 1 à
-    2 kg d'eau dans le muscle les premières semaines, ce n'est pas du gras. Le reste ne sert à rien.</li>
-  <li><strong>Ajuster toutes les deux semaines, pas tous les jours.</strong> Le poids stagne deux
-    semaines : +200 kcal. Il monte de plus de 0,6 kg par semaine : −200 kcal. Le bilan au-dessus te
-    le dit tout seul.</li>
+    équivalente prend une demi-heure. Lait entier partout, jamais écrémé ; s'il te ballonne, prends-le
+    sans lactose.</li>
+  <li><strong>Densifier, mais garder les végétaux.</strong> Huile de colza ou d'olive, beurre de
+    cacahuète, oléagineux, fromage : voir le tableau ci-dessous. Plutôt l'huile que la crème et le
+    beurre, trop riches en graisses saturées. Vise 5 fruits et légumes par jour : un fruit le matin,
+    un dans le shake, 150 à 200 g de légumes au déjeuner et au dîner. Les surgelés nature ne coûtent
+    pas cher et il n'y a rien à éplucher ; cuits, mixés ou dans la sauce, ils prennent moins de
+    place. Des légumes secs au moins deux fois par semaine.</li>
+  <li><strong>Boire assez.</strong> Environ 2 litres de boissons par jour, plus les jours de séance ;
+    une urine claire suffit comme repère. Si tu cales vite, évite le grand verre d'eau juste avant
+    de manger et bois ton lait à table, mais ne te prive pas d'eau le reste du temps.</li>
+  <li><strong>Des glucides et des protéines autour de la séance.</strong> Un repas avec féculents 1 à
+    3 h avant, le shake ou un repas avec 25 à 40 g de protéines dans les 2 h après. L'horaire exact
+    compte moins que le total de la journée.</li>
+  <li><strong>Dormir.</strong> 7 à 9 heures, à heures régulières : le muscle se construit pendant la
+    récupération, et le manque de sommeil dérègle l'appétit.</li>
+  <li><strong>Du poisson deux fois par semaine.</strong> Dont un poisson gras pour les oméga-3 :
+    sardines et maquereaux en boîte sont parmi les protéines les moins chères. Huile de colza pour
+    la cuisson et l'assaisonnement.</li>
+  <li><strong>Ajuster toutes les deux semaines, pas tous les jours.</strong> Moins de 0,15 kg par
+    semaine sur deux semaines : +150 à 200 kcal. Plus de 0,45 kg par semaine : −150 à 200 kcal. Le
+    premier mois, une montée rapide est normale (eau, glycogène) : ne coupe rien. Après chaque
+    changement, attends deux semaines. Le bilan au-dessus te le dit.</li>
 </ol>
+<p class="muted"><small><strong>Compléments :</strong> aucun n'est nécessaire. La whey est un
+aliment pratique, parmi les protéines les moins chères au gramme ; si tu en achètes, prends un
+produit marqué NF V94-001 (sans substance dopante). La vitamine D en hiver se discute avec le
+médecin, pas en automédication.</small></p>
+
+<div class="coach-banner">
+  <span class="advice-icon">🩺</span>
+  <div class="advice-body"><strong>Quand voir un médecin</strong>
+    <p>Pas de prise de poids après 4 à 6 semaines alors que tu manges vraiment la cible (vérifié
+    sur 3 jours notés) ; perte de poids inexpliquée ; diarrhées, ballonnements ou douleurs de
+    ventre (intolérance au lactose, maladie cœliaque) ; palpitations, tremblements, chaleur mal
+    supportée ; fatigue qui dure. Avec un IMC de 18,9, un bilan sanguin chez le généraliste est
+    utile de toute façon.</p></div>
+</div>
 
 {# ------------------------------------------------------------ Boosters #}
 <h3 class="section-title">Ajouter des calories sans manger plus</h3>
@@ -131,7 +154,7 @@ macros pour se repérer.</small></p>
   <table>
     <thead><tr><th>Ajout</th><th>kcal</th><th>Prot</th><th>Où</th></tr></thead>
     <tbody>
-      <tr><td>1 c. à s. d'huile d'olive (10 g)</td><td>+90</td><td>0</td><td>sur les pâtes, le riz, les légumes</td></tr>
+      <tr><td>1 c. à s. d'huile de colza ou d'olive (10 g)</td><td>+90</td><td>0</td><td>sur les pâtes, le riz, les légumes</td></tr>
       <tr><td>30 g de fromage râpé</td><td>+115</td><td>+8 g</td><td>pâtes, gratins, omelettes</td></tr>
       <tr><td>20 g de beurre de cacahuète</td><td>+120</td><td>+5 g</td><td>shake, porridge, tartines, pancakes</td></tr>
       <tr><td>250 ml de lait entier au lieu d'eau</td><td>+160</td><td>+8 g</td><td>porridge, purée, shake</td></tr>
@@ -144,7 +167,7 @@ macros pour se repérer.</small></p>
 </div>
 
 {# ------------------------------------------------------------ Journée type #}
-<h3 class="section-title">Journée type (~3 000 kcal, ~145 g de protéines)</h3>
+<h3 class="section-title">Journée type (~2 900 kcal, ~130 g de protéines)</h3>
 <div class="table-wrap">
   <table>
     <thead><tr><th>Moment</th><th>Quoi</th><th>kcal</th><th>Prot</th></tr></thead>
@@ -156,18 +179,18 @@ macros pour se repérer.</small></p>
       <tr><td>Déjeuner</td>
         <td>Une part du meal prep du dimanche : {{ recette('Chili con carne', 'chili') }},
           {{ recette('Gratin de pâtes au poulet et champignons', 'gratin poulet-champignons') }},
-          {{ recette('Curry de poulet au lait de coco', 'curry coco') }}…</td>
+          {{ recette('Curry de poulet au lait de coco', 'curry coco') }}… + 150 à 200 g de légumes</td>
         <td>~850</td><td>45 g</td></tr>
       <tr><td>Après-midi <small class="muted">(après la séance)</small></td>
         <td>{{ recette('Shake prise de masse') }} ; +30 g de whey les jours de séance</td>
         <td>~710</td><td>27 g</td></tr>
       <tr><td>Dîner</td>
         <td>Une recette rapide : {{ recette('Poulet teriyaki') }}, {{ recette('Tortilla espagnole') }},
-          {{ recette('Croque-monsieur') }}, {{ recette('One pot pasta au poulet', 'one pot pasta') }}…</td>
+          {{ recette('Croque-monsieur') }}, {{ recette('One pot pasta au poulet', 'one pot pasta') }}… + 150 à 200 g de légumes</td>
         <td>~750</td><td>38 g</td></tr>
-      <tr><td>Soirée</td>
-        <td>200 g de fromage blanc + 20 g de miel + une poignée de noix, ou un {{ recette('Riz au lait', 'riz au lait') }}</td>
-        <td>~290</td><td>17 g</td></tr>
+      <tr><td>Soirée <small class="muted">(si le poids stagne)</small></td>
+        <td>200 g de fromage blanc + 20 g de miel + une petite poignée de noix (15 g), ou un {{ recette('Riz au lait', 'riz au lait') }}</td>
+        <td>~320</td><td>17 g</td></tr>
     </tbody>
   </table>
 </div>
@@ -180,7 +203,10 @@ macros pour se repérer.</small></p>
     {{ recette('Gratin de pâtes au poulet et champignons') }} (4 parts) : dix repas, tous les
     déjeuners et la moitié des dîners. En même temps, une fournée de
     {{ recette('Snickers maison (barres petit-déj)', 'snickers') }} ou de
-    {{ recette('Energy balls dattes, amandes et cacahuète', 'energy balls') }} pour les matins et le sac.</li>
+    {{ recette('Energy balls dattes, amandes et cacahuète', 'energy balls') }} pour les matins et le sac.
+    <strong>Congèle dès le dimanche les parts prévues après mercredi</strong> : un plat cuisiné se garde
+    3 à 4 jours au frigo. Refroidis le riz en moins d'une heure ; cuit, il se garde 24 h au frigo,
+    sinon au congélateur. Réchauffe une seule fois, jusqu'à ce que ça fume.</li>
   <li><strong>Mercredi soir, 30 min :</strong> un plat de relance, {{ recette('Riz cantonais') }}
     ou {{ recette('Cake au thon') }}, pour finir la semaine.</li>
   <li><strong>Les autres soirs :</strong> une recette rapide du livre
@@ -194,7 +220,8 @@ macros pour se repérer.</small></p>
 <p>Classées à peu près du moins cher au plus cher pour 20 g de protéines, en grande surface :
 <strong>lentilles et pois chiches</strong>, <strong>œufs</strong>, <strong>lait et fromage
 blanc</strong>, <strong>whey</strong> (achetée en sac de 1 à 2 kg), <strong>cuisses et poulet
-entier</strong>, <strong>thon en boîte</strong>, <strong>bœuf haché 15 % surgelé</strong>. Les
+entier</strong>, <strong>thon, sardines et maquereaux en boîte</strong> (les deux derniers
+apportent en plus des oméga-3), <strong>bœuf haché 15 % surgelé</strong>. Les
 filets de poulet, le saumon frais et le jambon en tranches viennent après. Les marques
 distributeur et les surgelés (poisson, haché, légumes) font la différence sur un mois.</p>
 <p><a href="{{ url_for('meals.list_meals', tag='budget') }}">Toutes les recettes petit budget</a></p>

@@ -36,13 +36,13 @@ ALIMENTS = {
     "haricots_rouges_cuits": (105, 8, 13, 0.6),
     # Viandes, poissons, œufs (crus)
     "blanc_poulet": (115, 23, 0, 2),
-    "haut_cuisse": (145, 18, 0, 8),
+    "haut_cuisse": (116, 19.7, 0, 4.1),       # sans peau ; avec peau : cuisse_poulet
     "cuisse_poulet": (200, 17.5, 0, 14.5),     # partie comestible, avec la peau
-    "poulet_entier": (190, 18.5, 0, 13),       # chair et peau
+    "poulet_entier": (175, 20, 0.3, 10),       # chair et peau
     "boeuf_hache_15": (215, 17.5, 0, 15),
     "steak_boeuf": (140, 21, 0, 6),
     "chair_saucisse": (300, 13, 1, 27),
-    "saucisse": (280, 15, 1, 24),
+    "saucisse": (327, 13.2, 1, 30),           # Toulouse, crue
     "chorizo": (450, 24, 2, 38),
     "lardons": (270, 15, 0.5, 23),
     "jambon": (115, 20, 1, 3.5),
@@ -85,18 +85,18 @@ ALIMENTS = {
     "sucre": (400, 0, 100, 0),
     "miel": (320, 0.4, 80, 0),
     "dattes": (290, 2.5, 66, 0.4),
-    "abricots_secs": (240, 3.5, 55, 0.5),
+    "abricots_secs": (200, 2.3, 51, 0.4),      # moelleux
     "cranberries": (330, 0.2, 80, 1),
     "jus_pomme": (45, 0.1, 11, 0),
     "mirin": (240, 0.2, 43, 0),
     # Fruits et légumes
     "banane": (90, 1.1, 20, 0.3),
     "pomme": (52, 0.3, 12, 0.2),
-    "avocat": (160, 2, 2, 15),
+    "avocat": (205, 1.6, 0.8, 20.6),
     "tomate": (18, 0.9, 3, 0.2),
     "tomates_conserve": (24, 1.2, 4, 0.2),
     "sauce_tomate": (50, 1.6, 7, 1.5),
-    "concentre_tomate": (85, 4.5, 14, 0.5),
+    "concentre_tomate": (99, 4.4, 17, 0.5),
     "oignon": (40, 1.2, 8, 0.1),
     "poivron": (30, 1, 5, 0.3),
     "courgette": (17, 1.2, 2.5, 0.3),
@@ -110,8 +110,8 @@ ALIMENTS = {
     "mais": (100, 3, 17, 1.5),
     "olives": (200, 1.6, 3, 20),
     # Condiments qui comptent
-    "sauce_soja": (60, 8, 6, 0),
-    "nuoc_mam": (40, 6, 4, 0),
+    "sauce_soja": (46, 7, 3.6, 0.1),
+    "nuoc_mam": (81, 9.3, 10.9, 0),
     "moutarde": (150, 7, 4, 11),
 }
 
@@ -144,13 +144,19 @@ POIDS_CIBLE = 70.0
 # ~0,3 kg/semaine : assez pour construire, pas au point de stocker surtout du
 # gras. 4,5 kg à prendre : environ quatre mois.
 GAIN_HEBDO_KG = 0.3
-MAINTENANCE_KCAL = 2600      # Mifflin-St Jeor × 1,55 (3-4 séances, bureau)
+# Mifflin-St Jeor ≈ 1 690 kcal × ~1,45-1,5 (bureau, 3 séances) ; à ±10 % près,
+# la balance tranche. Revu le 07/12/2026 (contre-expertise, sources dans le
+# commit) : 2 600 surestimait l'activité.
+MAINTENANCE_KCAL = 2500
 
+# La cible reste haute dans la fourchette d'Iraki 2019 (+10 à 20 % de la
+# maintenance) : avec un petit appétit, le risque est de manger trop peu, et
+# le bilan des pesées fait réduire si le poids monte trop vite.
 CIBLES = {
-    "kcal": 2950,            # maintenance + ~350
-    "proteines": (130, 150),  # 2 à 2,3 g/kg
-    "lipides": (80, 95),      # ~25-28 % des calories, jamais sous 0,8 g/kg
-    "glucides": (380, 420),   # le reste : le carburant des séances
+    "kcal": 2950,             # maintenance + ~450 (+18 %)
+    "proteines": (115, 135),  # 1,7 à 2 g/kg ; le gain plafonne vers 1,6 (Morton 2018)
+    "lipides": (85, 105),     # ~27-32 % ; à l'huile plutôt qu'à la crème (graisses saturées)
+    "glucides": (370, 420),   # le reste, ~6 g/kg : le carburant des séances
 }
 
 
@@ -207,14 +213,23 @@ def bilan_pesees(pesees, aujourdhui=None):
         return out
     rythme = (cette_semaine - il_y_a_2) / 2
     out["rythme"] = round(rythme, 2)
-    if rythme < 0.1:
-        out["conseil"] = ("Le poids stagne depuis deux semaines : ajoute 200 kcal par jour. "
-                          "Le plus simple : 20 g de beurre de cacahuète dans le shake, "
-                          "ou une cuillère d'huile d'olive de plus au déjeuner et au dîner.")
+    # Le premier mois, le poids monte surtout par l'eau, le glycogène et le
+    # contenu digestif : une montée rapide n'est pas du gras.
+    premier_mois = (aujourdhui - pesees[0][0]).days < 28
+    if rythme < 0.15:
+        out["conseil"] = ("Moins de 0,15 kg par semaine sur deux semaines : ajoute 150 à 200 kcal "
+                          "par jour, puis attends deux semaines avant de juger. Le plus simple : "
+                          "30 g de beurre de cacahuète dans le shake (180 kcal), ou une cuillère "
+                          "d'huile de colza ou d'olive de plus au déjeuner et au dîner (180 kcal).")
         out["niveau"] = "warn"
-    elif rythme > 0.6:
-        out["conseil"] = ("Tu prends plus de 0,6 kg par semaine : c'est surtout du gras. "
-                          "Retire 200 kcal par jour (le dessert du soir, ou le pain).")
+    elif rythme > 0.45 and premier_mois:
+        out["conseil"] = ("Le poids monte vite : c'est normal le premier mois (eau, glycogène, "
+                          "contenu digestif). Ne change rien.")
+        out["niveau"] = "info"
+    elif rythme > 0.45:
+        out["conseil"] = ("Plus de 0,45 kg par semaine : une part croissante part en gras. Retire "
+                          "150 à 200 kcal par jour (le dessert du soir ou la collation sucrée), puis "
+                          "attends deux semaines avant de juger.")
         out["niveau"] = "warn"
     else:
         out["conseil"] = "Bon rythme. Ne change rien."

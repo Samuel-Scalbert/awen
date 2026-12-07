@@ -113,12 +113,14 @@ def ensure_recipe_book_columns():
 
 
 def sync_recettes():
-    """Fait entrer dans la base les recettes du livre (app/recettes.py) qui
-    n'y sont pas encore, repérées par leur nom.
+    """Aligne la base sur le livre de recettes (app/recettes.py), recette par
+    recette, repérée par son nom.
 
-    Une recette déjà en base n'est jamais réécrite : ta note, ton avis et
-    tes retouches priment sur le catalogue. Les trois recettes d'avant le
-    livre reçoivent seulement leur catégorie, si elles n'en ont pas.
+    Une recette absente est ajoutée. Une recette présente reprend le contenu
+    du catalogue (ingrédients, étapes, macros, conseil, source) : une
+    correction du livre arrive ainsi jusqu'au serveur. Ta note, ton avis et
+    tes favoris ne sont jamais touchés : ils n'existent que dans la base.
+    Les trois recettes d'avant le livre reçoivent seulement leur catégorie.
     """
     from .recettes import ANCIENNES, RECETTES
     from .services.nutrition import macros
@@ -131,15 +133,18 @@ def sync_recettes():
             r.tags = ",".join(tags)
             r.source_name = r.source_name or "Recette perso"
     for data in RECETTES:
-        if data["name"] in present:
-            continue
         fields = {k: v for k, v in data.items() if k not in ("ingredients", "steps", "tags")}
         fields.update(macros(data["ingredients"], data["servings"]))
-        db.session.add(Recipe(
-            ingredients="\n".join(label for label, _g, _k in data["ingredients"]),
-            steps="\n".join(f"{i}. {s}" for i, s in enumerate(data["steps"], 1)),
-            tags=",".join(data["tags"]),
-            **fields))
+        fields["ingredients"] = "\n".join(label for label, _g, _k in data["ingredients"])
+        fields["steps"] = "\n".join(f"{i}. {s}" for i, s in enumerate(data["steps"], 1))
+        fields["tags"] = ",".join(data["tags"])
+        r = present.get(data["name"])
+        if r is None:
+            db.session.add(Recipe(**fields))
+            continue
+        for key, value in fields.items():
+            if getattr(r, key) != value:
+                setattr(r, key, value)
     db.session.commit()
 
 
