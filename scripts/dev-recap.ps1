@@ -54,6 +54,15 @@ param(
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
+# Windows PowerShell 5.1 lit et ecrit la console en page de code OEM : les
+# sujets de commit sortaient en « r├®glage », le JSON du hook et la reponse
+# de `claude -p` perdaient leurs accents. Tout ce qui passe par la console
+# est de l'UTF-8 (git, Claude Code, claude -p) : on le dit, avant le premier
+# acces a [Console]::In. Peut echouer sans console attachee : on continue.
+try { [Console]::InputEncoding  = [System.Text.UTF8Encoding]::new($false) } catch { }
+try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+
 # La synthese lance elle-meme une session `claude -p`, dont les hooks Stop et
 # SessionEnd nous rappelleraient : un journal pollue, et une synthese qui en
 # relance une autre. La synthese pose cette variable, heritee par ses hooks ;
@@ -121,6 +130,17 @@ function Get-GitState([switch] $WithDiff) {
         }
     } catch { }
     return $state
+}
+
+function Get-SessionCommits([string] $since) {
+    # Les sujets de commit de la session : ils disent ce qui a ete livre,
+    # avec des mots choisis pour ca. Le diffstat ne dit que ou.
+    if (-not $since) { return '' }
+    try {
+        $log = @(& git -C $root log --since=$since --pretty=format:'- %s' 2>$null)
+        if ($LASTEXITCODE -eq 0) { return ($log | Select-Object -First 15) -join "`n" }
+    } catch { }
+    return ''
 }
 
 function Limit-Text([string] $text, [int] $max) {
@@ -193,7 +213,7 @@ function Get-JournalTail {
     return $out
 }
 
-function New-FallbackRecap($entries, $git) {
+function New-FallbackRecap($entries, $git, [string] $previousGoal) {
     # Sans LLM : le dernier message dit ou on s'est arrete, le diffstat dit
     # sur quoi. Pas de "prochaines etapes" inventees -- un champ vide est
     # plus honnete qu'une liste devinee.
@@ -201,6 +221,8 @@ function New-FallbackRecap($entries, $git) {
     return [ordered]@{
         project     = $slug
         branch      = $git.branch
+        objectif    = $previousGoal
+        avancee     = ''
         stopped_at  = Limit-Text $last 200
         done        = @()
         next        = @()
@@ -218,19 +240,35 @@ function Invoke-Synth {
     $entries = @(Get-JournalTail)
     if (-not $entries.Count) { Write-Verbose 'Journal illisible.'; return }
 
+    # Le cap du projet change rarement : on le redonne au modele pour qu'il
+    # le reprenne au lieu d'en inventer un nouveau a chaque session.
+    $previousGoal = ''
+    if (Test-Path -LiteralPath $recapPath) {
+        try { $previousGoal = [string] (Get-Content -LiteralPath $recapPath -Raw -Encoding UTF8 | ConvertFrom-Json).objectif } catch { }
+    }
+
     $recap = $null
     $claude = Get-Command claude -ErrorAction SilentlyContinue
     if ($claude) {
         $transcript = ($entries | ForEach-Object { "[$($_.t)] $($_.msg)" }) -join "`n`n"
+        $commits = Get-SessionCommits ([string] $entries[0].t)
+        $goalLine = if ($previousGoal) { "Objectif du projet ecrit la derniere fois : $previousGoal" } else { "Objectif du projet : pas encore ecrit, deduis-le du journal." }
         $prompt = @"
 Tu lis le journal d'une session de developpement sur le projet "$slug".
 Chaque entree est le dernier message de l'assistant a la fin d'un tour.
 
+Ton recap sert a suivre l'avancee du projet de loin : il est garde comme une
+ligne du fil du projet, relu par quelqu'un qui le suit une fois par semaine
+sans ouvrir le code. Il veut savoir ce que le projet sait faire de plus,
+quelle decision a ete prise, ce qui reste avant le prochain jalon. Pas quels
+fichiers ont bouge : git le garde deja.
+
+$goalLine
 Branche git : $($git.branch)
 Dernier commit : $($git.last_commit)
 Fichiers modifies non commites : $($git.dirty)
-Diffstat :
-$($git.diffstat)
+Commits de la session :
+$commits
 
 Journal :
 $transcript
@@ -238,12 +276,18 @@ $transcript
 Reponds UNIQUEMENT par un objet JSON, sans texte autour, sans bloc de code,
 avec exactement ces cles :
 {
-  "stopped_at": "une phrase: ou on s'est arrete",
-  "done":     ["ce qui a ete fait, 3 elements max, imperatif passe"],
-  "next":     ["les prochaines choses a faire, 3 elements max, a l'imperatif"],
+  "objectif": "le cap du projet en une phrase ; reprends celui ci-dessus s'il n'a pas change",
+  "avancee":  "une phrase : ce que cette session a fait progresser, vu de loin",
+  "stopped_at": "une phrase : ou on s'est arrete, concretement",
+  "done":     ["les jalons atteints, 3 elements max"],
+  "next":     ["les prochaines etapes, 3 elements max, a l'imperatif"],
   "blockers": ["ce qui bloque ou reste incertain, 2 elements max, [] si rien"]
 }
-Chaque element fait moins de 90 caracteres. Ecris en francais, sans accents.
+Le bon niveau : "Le coach fait son bilan a la demande depuis le telephone",
+pas "Commit de coach.js". Pas de nom de fichier, de commit ou de commande
+dans objectif, avancee et done, sauf si c'est le sujet meme du travail. Une
+session d'enquete avance aussi le projet : dis ce qu'on a appris ou decide.
+Chaque element fait moins de 100 caracteres. Ecris en francais.
 "@
         # Depuis le dossier temporaire et pas depuis le projet : `claude -p`
         # n'y charge ni les hooks du projet ni son CLAUDE.md et sa memoire,
@@ -261,6 +305,8 @@ Chaque element fait moins de 90 caracteres. Ecris en francais, sans accents.
                     $recap = [ordered]@{
                         project     = $slug
                         branch      = $git.branch
+                        objectif    = Limit-Text ([string] $(if ($parsed.objectif) { $parsed.objectif } else { $previousGoal })) 200
+                        avancee     = Limit-Text ([string] $parsed.avancee) 200
                         stopped_at  = Limit-Text ([string] $parsed.stopped_at) 200
                         done        = @($parsed.done     | Where-Object { $_ } | Select-Object -First 3)
                         next        = @($parsed.next     | Where-Object { $_ } | Select-Object -First 3)
@@ -281,7 +327,7 @@ Chaque element fait moins de 90 caracteres. Ecris en francais, sans accents.
         Write-Verbose 'Binaire claude absent du PATH.'
     }
 
-    if (-not $recap) { $recap = New-FallbackRecap $entries $git }
+    if (-not $recap) { $recap = New-FallbackRecap $entries $git $previousGoal }
 
     try {
         $recap | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $recapPath -Encoding UTF8
@@ -327,6 +373,13 @@ function Invoke-Prime {
     $out = [System.Text.StringBuilder]::new()
     [void] $out.AppendLine("# Ou on s'est arrete sur $slug (recap ecrit $age)")
     [void] $out.AppendLine()
+    if ($recap.objectif) {
+        [void] $out.AppendLine("Cap du projet : $([string] $recap.objectif)")
+        [void] $out.AppendLine()
+    }
+    if ($recap.avancee) {
+        [void] $out.AppendLine("Derniere avancee : $([string] $recap.avancee)")
+    }
     if ($recap.stopped_at) {
         [void] $out.AppendLine([string] $recap.stopped_at)
         [void] $out.AppendLine()

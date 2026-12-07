@@ -40,6 +40,7 @@ def create_app(config_class=Config):
     from .routes.jarvis import bp as jarvis_bp
     from .routes.dictee import bp as dictee_bp
     from .routes.dev import bp as dev_bp
+    from .routes.projets import bp as projets_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(workout_bp)
@@ -52,6 +53,7 @@ def create_app(config_class=Config):
     app.register_blueprint(jarvis_bp)
     app.register_blueprint(dictee_bp)
     app.register_blueprint(dev_bp)
+    app.register_blueprint(projets_bp)
 
     # flask --app run coach-hebdo : le bilan du dimanche, lancé par le timer.
     from .services.coach_hebdo import commande as coach_hebdo

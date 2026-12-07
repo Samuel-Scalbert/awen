@@ -1,0 +1,31 @@
+{# L'état courant d'un projet : cap, dernière avancée, suite, blocages.
+   Partagé par la liste des projets et la page d'un projet. #}
+{% macro etat(p) %}
+  {% if p.objectif %}<p class="projet-cap"><span>Cap</span> {{ p.objectif }}</p>{% endif %}
+  {% if p.avancee %}
+  <p class="projet-avancee">{{ p.avancee }}</p>
+  {% elif p.stopped_at %}
+  <p class="projet-avancee faible">{{ p.stopped_at }}</p>
+  {% endif %}
+  <div class="projet-suite">
+    <div>
+      <h4>Ensuite</h4>
+      {% if p.next %}
+      <ul>{% for n in p.next %}<li>{{ n }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">Rien de prévu.</p>{% endif %}
+    </div>
+    {% if p.blockers %}
+    <div class="bloque">
+      <h4>Bloquant</h4>
+      <ul>{% for b in p.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro entete(p, lien=true) %}
+  <header class="projet-tete">
+    <h3>{% if lien %}<a href="{{ url_for('projets.detail', nom=p.project) }}">{{ p.project }}</a>{% else %}{{ p.project }}{% endif %}</h3>
+    <span class="projet-age{{ ' perime' if p.stale }}">{% if p.stale %}en pause, {% endif %}{{ p.age_texte }}</span>
+  </header>
+{% endmacro %}

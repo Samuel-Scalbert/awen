@@ -35,6 +35,8 @@
            class="{{ 'active' if bp == 'jobs' }}">💼 Jobs</a>
         <a href="{{ url_for('todos.index') }}"
            class="{{ 'active' if bp == 'todos' }}">✅ Tâches</a>
+        <a href="{{ url_for('projets.index') }}"
+           class="{{ 'active' if bp == 'projets' }}">🛠️ Projets</a>
         <a href="{{ url_for('jarvis.hud') }}" class="jarvis-link">◆ Jarvis</a>
       </nav>
     </div>

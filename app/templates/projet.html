@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_projet_etat.html" as ui %}
+{% block title %}{{ p.project }} · Projets · Awen{% endblock %}
+{% block content %}
+<p class="muted"><a href="{{ url_for('projets.index') }}">← Projets</a></p>
+
+<article class="projet card seul{{ ' perime' if p.stale }}">
+  {{ ui.entete(p, lien=false) }}
+  {{ ui.etat(p) }}
+  <p class="projet-pied muted">
+    {% if p.branch %}Branche {{ p.branch }}{% endif %}
+    {% if p.dirty %} · {{ p.dirty }} fichier{{ 's' if p.dirty > 1 }} non commité{{ 's' if p.dirty > 1 }}{% endif %}
+    {% if p.last_commit %} · dernier commit {{ p.last_commit }}{% endif %}
+  </p>
+</article>
+
+<h3 class="section-title">Le fil du projet</h3>
+{% if p.fil %}
+<ol class="fil">
+  {% for e in p.fil %}
+  <li>
+    <time datetime="{{ e.updated }}">{{ e.jour }}{% if e.quand %}<small>{{ e.quand.strftime('%H:%M') }}</small>{% endif %}</time>
+    <div>
+      {% if e.avancee %}<p class="fil-titre">{{ e.avancee }}</p>{% endif %}
+      {% if e.done %}<ul>{% for d in e.done %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="muted">Pas encore d'historique : il se remplit à partir de la prochaine session.</p>
+{% endif %}
+{% endblock %}

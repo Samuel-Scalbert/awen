@@ -3,7 +3,7 @@ from datetime import date
 from flask import Blueprint, render_template
 
 from ..models import Workout
-from ..services import charges, charts, coach, coach_hebdo, todos
+from ..services import charges, charts, coach, coach_hebdo, dev_recap, todos
 from ..services.job_watch import date_fr, freshness, get_daily_reports
 from ..services.progression import (REPRISE, TRAINING_WEEKDAYS, rotation,
                                     upcoming)
@@ -116,4 +116,5 @@ def index():
         bilan=coach_hebdo.dernier(today),
         jour=date_fr(today).rsplit(" ", 1)[0], today=today,
         seance=_seance(today), veille=_veille(),
-        taches=todos.pending(4), compte=compte)
+        taches=todos.pending(4), compte=compte,
+        projets=dev_recap.load_recaps()[:4])

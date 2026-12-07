@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_projet_etat.html" as ui %}
+{% block title %}Projets · Awen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>Projets</h2>
+</div>
+<p class="muted">Où en est chaque projet, d'après le récap écrit à la fin de
+  chaque session Claude Code. Un projet sans récap depuis {{ stale_days }} jours
+  passe en pause.</p>
+
+{% if not projets %}
+<div class="panel">
+  <p><strong>Aucun récap reçu.</strong></p>
+  <p class="muted">Termine une session Claude Code dans un projet équipé
+    (<code>scripts/install-dev-recap.ps1</code>), ou tape <code>/recap</code> avant de fermer.</p>
+</div>
+{% endif %}
+
+<div class="projets">
+{% for p in projets %}
+  <article class="projet card{{ ' perime' if p.stale }}">
+    {{ ui.entete(p) }}
+    {{ ui.etat(p) }}
+    {% if p.fil %}
+    <h4>Dernières avancées</h4>
+    <ol class="fil court">
+      {% for e in p.fil %}
+      <li><time datetime="{{ e.updated }}">{{ e.quand.strftime('%d/%m') if e.quand }}</time>
+        <span>{{ e.avancee or (e.done|join(' ; ')) }}</span></li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <p class="projet-pied"><a href="{{ url_for('projets.detail', nom=p.project) }}">Tout le fil</a></p>
+  </article>
+{% endfor %}
+</div>
+{% endblock %}

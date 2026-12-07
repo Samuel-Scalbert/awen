@@ -273,9 +273,17 @@ Les projets de dev (awen, ASVP_STATOR, Keychain_Manon) poussent ici, en fin
 de session Claude Code, un récap « où on s'est arrêté, quoi ensuite », que le
 widget PhoneBox affiche sur le téléphone.
 
+Le récap sert à suivre l'avancée des projets de loin, pas à lister les
+fichiers commités : il porte le cap du projet (`objectif`, repris d'une
+session à l'autre) et ce que la session a fait progresser (`avancee`, plus
+les jalons de `done`). Chaque récap reçu s'ajoute au fil du projet
+(`data/dev-recaps/<projet>.history.jsonl`). La page **Projets** (`/projets`,
+sans clé) montre l'état de chaque projet et ce fil ; l'accueil en reprend
+l'essentiel.
+
 | Route | Rôle |
 | ----- | ---- |
-| `POST /api/dev/recap` | Reçoit le récap d'un projet (un fichier par projet, écrasé) |
+| `POST /api/dev/recap` | Reçoit le récap d'un projet : l'état courant est écrasé, l'avancée s'ajoute au fil |
 | `GET /api/dev/recaps` | Tous les récaps en JSON, avec leur âge et un drapeau `stale` |
 | `GET /api/dev/board`  | Rendu texte de 34 colonnes, pour le widget Command de PhoneBox ; `?projet=awen` n'en garde qu'un |
 

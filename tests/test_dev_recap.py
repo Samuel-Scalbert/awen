@@ -142,3 +142,43 @@ class DevRecapTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    # --- Le fil des avancées et la page Projets ---
+
+    def test_le_fil_garde_chaque_session_et_l_objectif(self):
+        self.poster({"project": "awen", "objectif": "Un assistant perso sur le LAN",
+                     "avancee": "Le coach fait son bilan à la demande",
+                     "done": ["Bilan déclenché par un bouton"], "next": ["Tester un vrai appel"]})
+        # Renvoyé tel quel (envoi en attente côté PC) : pas de doublon.
+        self.poster({"project": "awen", "objectif": "Un assistant perso sur le LAN",
+                     "avancee": "Le coach fait son bilan à la demande",
+                     "done": ["Bilan déclenché par un bouton"], "next": ["Tester un vrai appel"]})
+        # Une session qui ne redit pas l'objectif le garde.
+        r = self.poster({"project": "awen", "avancee": "Awen suit les projets de dev",
+                         "done": ["Page Projets"]})
+        self.assertEqual(r.get_json()["objectif"], "Un assistant perso sur le LAN")
+        with self.app.app_context():
+            fil = dev_recap.read_history("awen")
+        self.assertEqual([e["avancee"] for e in fil],
+                         ["Awen suit les projets de dev", "Le coach fait son bilan à la demande"])
+
+    def test_un_recap_sans_contenu_n_entre_pas_dans_le_fil(self):
+        self.poster({"project": "awen", "next": ["x"]})
+        with self.app.app_context():
+            self.assertEqual(dev_recap.read_history("awen"), [])
+            self.assertEqual(dev_recap.read_history("../evil"), [])
+
+    def test_les_pages(self):
+        self.assertIn("Aucun récap", self.client.get("/projets/").get_data(as_text=True))
+        self.poster({"project": "ASVP_STATOR", "objectif": "Un stator qui tourne",
+                     "avancee": "Le bobinage est validé", "done": ["Bobinage"],
+                     "blockers": ["Fournisseur des aimants muet"]})
+        page = self.client.get("/projets/").get_data(as_text=True)
+        self.assertIn("Le bobinage est validé", page)
+        self.assertIn("Fournisseur des aimants muet", page)
+        detail = self.client.get("/projets/asvp_stator")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn("Un stator qui tourne", detail.get_data(as_text=True))
+        self.assertEqual(self.client.get("/projets/inconnu").status_code, 404)
+        # L'accueil les montre aussi, sans clé.
+        self.assertIn("Le bobinage est validé", self.client.get("/").get_data(as_text=True))

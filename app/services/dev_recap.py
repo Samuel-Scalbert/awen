@@ -1,8 +1,14 @@
 """Stockage des récaps de fin de session Claude Code.
 
-Un récap par projet, écrasé à chaque fin de session : ce qui intéresse ici
-c'est l'état courant — « où on s'est arrêté » — pas l'historique. L'histoire
-des commits est dans git, celle des conversations dans Claude Code.
+Deux choses par projet :
+
+- `<projet>.json`, l'état courant — « où on s'est arrêté, quoi ensuite » —
+  écrasé à chaque fin de session : c'est lui que lisent PhoneBox et le hook
+  SessionStart ;
+- `<projet>.history.jsonl`, une ligne par session : l'avancée du projet vue
+  de loin (« le coach fait son bilan à la demande »), pas la liste des
+  fichiers touchés. C'est le fil que suit la page Projets d'Awen. Git garde
+  le détail, ce fil garde le sens.
 
 Les récaps vivent dans le volume `data/` plutôt qu'en base : un récap est un
 document opaque poussé par le PC, il n'a aucune relation à modéliser, et on
@@ -28,7 +34,12 @@ _SLUG_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 STALE_AFTER_DAYS = 14
 
 _LIST_FIELDS = ("done", "next", "blockers")
-_TEXT_FIELDS = ("branch", "stopped_at", "last_commit", "host")
+# `objectif` : le cap du projet en une phrase, stable d'une session à
+# l'autre. `avancee` : ce que cette session a fait progresser, à l'échelle du
+# projet. Les deux sont facultatifs, les anciens récaps n'en ont pas.
+_TEXT_FIELDS = ("branch", "stopped_at", "last_commit", "host", "objectif", "avancee")
+# Ce que l'historique retient d'une session : le sens, pas l'état git.
+_HISTORY_FIELDS = ("updated", "avancee", "done", "stopped_at", "last_commit")
 
 
 def recaps_dir():
@@ -81,19 +92,79 @@ def normalise(payload):
     return recap
 
 
+def _read_json(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def save_recap(payload):
-    """Écrit le récap d'un projet. Renvoie le récap normalisé, ou None."""
+    """Écrit le récap d'un projet et l'ajoute à son historique.
+
+    Renvoie le récap normalisé, ou None.
+    """
     recap = normalise(payload)
     if recap is None:
         return None
     target = recaps_dir() / f"{recap['project']}.json"
+    # L'objectif change rarement : un récap qui ne le redit pas garde le
+    # précédent plutôt que d'effacer le cap du projet.
+    if not recap["objectif"]:
+        previous = _read_json(target) or {}
+        if isinstance(previous.get("objectif"), str):
+            recap["objectif"] = previous["objectif"]
     # Écriture par fichier temporaire puis remplacement : PhoneBox relit
     # toutes les N secondes et ne doit jamais tomber sur un JSON à moitié
     # écrit. os.replace est atomique sur le même système de fichiers.
     tmp = target.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(recap, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(target)
+    _append_history(recap)
     return recap
+
+
+def _history_path(project):
+    return recaps_dir() / f"{project}.history.jsonl"
+
+
+def _append_history(recap):
+    """Une ligne par session. Le PC renvoie le même récap tant qu'un envoi
+    est en attente : une entrée identique à la dernière n'est pas réécrite,
+    sinon le fil afficherait trois fois la même journée."""
+    entry = {k: recap.get(k) for k in _HISTORY_FIELDS}
+    if not (entry["avancee"] or entry["done"]):
+        return
+    last = read_history(recap["project"], limit=1)
+    if last and all(last[0].get(k) == entry[k] for k in _HISTORY_FIELDS if k != "updated"):
+        return
+    # Ajout en fin de fichier : jamais de réécriture, deux pushs simultanés
+    # ne perdent rien.
+    with _history_path(recap["project"]).open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def read_history(project, limit=None):
+    """Les sessions d'un projet, la plus récente d'abord."""
+    if not isinstance(project, str) or not _SLUG_RE.match(project):
+        return []
+    path = _history_path(project)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    entries = []
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+            if limit and len(entries) >= limit:
+                break
+    return entries
 
 
 def _age_days(recap):
@@ -126,11 +197,8 @@ def load_recaps(project=None):
     """
     recaps = []
     for f in sorted(recaps_dir().glob("*.json")):
-        try:
-            recap = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(recap, dict):
+        recap = _read_json(f)
+        if recap is None:
             continue
         age = _age_days(recap)
         recap["age_days"] = round(age, 1) if age is not None else None
@@ -209,3 +277,54 @@ def board_text(width=34, max_next=2, project=None):
             lines.append("  -> rien en cours")
         lines.append("")
     return "\n".join(lines).rstrip()
+
+
+try:
+    from zoneinfo import ZoneInfo
+    _PARIS = ZoneInfo("Europe/Paris")
+except Exception:  # image sans tzdata : l'heure du conteneur fera l'affaire
+    _PARIS = None
+
+
+def _local(iso):
+    try:
+        d = datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.astimezone(_PARIS) if _PARIS else d.astimezone()
+
+
+def _dater(entry):
+    """Ajoute `quand` (datetime locale) et `jour` (« Lundi 7 décembre ») à
+    une entrée du fil, pour que les gabarits n'aient rien à calculer."""
+    from .job_watch import date_fr
+    quand = _local(entry.get("updated"))
+    return dict(entry, quand=quand, jour=date_fr(quand).rsplit(" ", 1)[0] if quand else "")
+
+
+def projets(history_limit=5):
+    """Les projets pour la page Projets : l'état courant de chacun et le fil
+    de ses dernières avancées, chaque entrée datée à l'heure de Paris.
+
+    Le plus récemment travaillé d'abord : c'est celui dont on veut des
+    nouvelles en ouvrant la page.
+    """
+    out = []
+    for recap in load_recaps():
+        recap["fil"] = [_dater(e) for e in read_history(recap.get("project"), limit=history_limit)]
+        recap["quand"] = _local(recap.get("updated"))
+        out.append(recap)
+    return out
+
+
+def projet(nom):
+    """Un projet et tout son fil, ou None. Casse ignorée, comme `?projet=`."""
+    recaps = load_recaps(nom)
+    if not recaps:
+        return None
+    recap = recaps[0]
+    recap["quand"] = _local(recap.get("updated"))
+    recap["fil"] = [_dater(e) for e in read_history(recap.get("project"))]
+    return recap

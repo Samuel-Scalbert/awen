@@ -2689,3 +2689,98 @@ button.ghost {
 .fiche-sommaire { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
 .fiche-sommaire a { padding: .3rem .8rem; border: 1px solid var(--border-strong);
                     border-radius: 999px; font-size: .9rem; }
+
+/* ---------- Projets ------------------------------------------------------ */
+
+/* L'avancée passe en tête : c'est elle qu'on vient lire. La branche et les
+   fichiers non commités ne sont qu'un pied de page, sur la page du projet. */
+.projets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+}
+.projet { display: flex; flex-direction: column; padding: var(--s-4) var(--s-5); }
+.projet.seul { margin: var(--s-3) 0 var(--s-5); }
+.projet.perime { opacity: .72; }
+.projet-tete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+.projet-tete h3 { margin: 0; font-size: 1.15rem; letter-spacing: -.01em; }
+.projet-tete h3 a { color: var(--text); }
+.projet-age { flex: none; color: var(--muted); font-size: .84rem; }
+.projet-age.perime { color: var(--warn); }
+.projet-cap { margin: var(--s-2) 0 0; color: var(--muted-strong); font-size: .9rem; line-height: 1.45; }
+.projet-cap span {
+  margin-right: .35rem;
+  font-size: .7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--accent);
+}
+.projet-avancee { margin: var(--s-3) 0 0; font-size: 1.05rem; font-weight: 600; line-height: 1.4; }
+.projet-avancee.faible { font-weight: 400; color: var(--muted-strong); }
+.projet h4 {
+  margin: var(--s-4) 0 var(--s-2);
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--muted);
+}
+.projet-suite { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--s-4); }
+.projet-suite ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .3rem; }
+.projet-suite li {
+  padding: .3rem .6rem;
+  border-left: 3px solid var(--accent-ring);
+  background: var(--bg-sunken);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-size: .9rem;
+  line-height: 1.4;
+}
+.projet-suite .bloque li { border-left-color: var(--warn); }
+.projet-pied { margin: auto 0 0; padding-top: var(--s-3); font-size: .88rem; }
+
+/* Le fil : une date, une phrase. La version courte tient dans la carte,
+   la version longue détaille ce que chaque session a livré. */
+.fil { list-style: none; margin: 0; padding: 0; }
+.fil > li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--border);
+}
+.fil > li:first-child { border-top: 0; }
+.fil time { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.fil time small { display: block; color: var(--muted); opacity: .7; }
+.fil-titre { margin: 0 0 .3rem; font-weight: 600; line-height: 1.4; }
+.fil ul { margin: 0; padding-left: 1.1rem; color: var(--muted-strong); font-size: .9rem; line-height: 1.5; }
+.fil.court > li { grid-template-columns: 3rem minmax(0, 1fr); padding: .35rem 0; font-size: .9rem; line-height: 1.4; }
+.fil.court span { color: var(--muted-strong); }
+
+@media (max-width: 30rem) {
+  .fil > li { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+  .fil.court > li { grid-template-columns: 3rem minmax(0, 1fr); }
+}
+
+.projets-accueil {
+  list-style: none;
+  margin: 0 0 var(--s-2);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--s-3);
+}
+.projets-accueil li {
+  padding: var(--s-3) var(--s-4);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+.projets-accueil li.perime { opacity: .7; }
+.projets-accueil .nom { font-weight: 700; color: var(--text); }
+.projets-accueil .age { float: right; color: var(--muted); font-size: .82rem; }
+.projets-accueil p { margin: .35rem 0 0; font-size: .9rem; line-height: 1.4; color: var(--muted-strong); }
+.projets-accueil .suite::before { content: "→ "; color: var(--accent); }
+.projets-accueil .bloque { color: var(--warn); }
+.projets-accueil .bloque::before { content: "! "; font-weight: 700; }

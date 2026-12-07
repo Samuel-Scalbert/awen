@@ -138,6 +138,24 @@
 </div>
 {% endif %}
 
+{# Les projets de dev, d'après le récap de fin de session : de quoi savoir
+   où en est chacun sans rouvrir l'éditeur. #}
+{% if projets %}
+<h3 class="section-title">Projets</h3>
+<ul class="projets-accueil">
+  {% for p in projets %}
+  <li class="{{ 'perime' if p.stale }}">
+    <a class="nom" href="{{ url_for('projets.detail', nom=p.project) }}">{{ p.project }}</a>
+    <span class="age">{{ p.age_texte }}</span>
+    <p>{{ p.avancee or p.stopped_at }}</p>
+    {% if p.blockers %}<p class="bloque">{{ p.blockers[0] }}</p>
+    {% elif p.next %}<p class="suite">{{ p.next[0] }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<p><a href="{{ url_for('projets.index') }}">Tous les projets</a></p>
+{% endif %}
+
 {% if o.n_sessions %}
 <h3 class="section-title">Ta progression</h3>
 <div class="home-progress">
@@ -172,6 +190,7 @@
   <a href="{{ url_for('meals.nutrition') }}">Plan nutrition</a>
   <a href="{{ url_for('meals.shopping_list') }}">Liste de courses</a>
   <a href="{{ url_for('jobs.letters') }}">Lettres de motivation</a>
+  <a href="{{ url_for('projets.index') }}">Projets</a>
   <a href="{{ url_for('jarvis.hud') }}">Jarvis</a>
 </nav>
 {% endblock %}
