@@ -182,3 +182,40 @@ if __name__ == "__main__":
         self.assertEqual(self.client.get("/projets/inconnu").status_code, 404)
         # L'accueil les montre aussi, sans clé.
         self.assertIn("Le bobinage est validé", self.client.get("/").get_data(as_text=True))
+
+    def test_corriger_depuis_awen_se_voit_sur_phonebox(self):
+        self.poster({"project": "awen", "avancee": "Commit de deux fichiers",
+                     "done": ["Modifie coach.js"], "next": ["Pousser"]})
+        avant = self.client.get("/api/dev/recaps?projet=awen&key=" + CLE).get_json()[0]
+        r = self.client.post("/projets/awen/modifier", data={
+            "objectif": "Un assistant perso", "avancee": "Le coach fait son bilan à la demande",
+            "stopped_at": "Bilan en ligne", "done": "Bilan par bouton\n\n",
+            "next": "Tester un vrai appel\nPoser des GIF", "blockers": ""})
+        self.assertEqual(r.status_code, 302)
+        apres = self.client.get("/api/dev/recaps?projet=awen&key=" + CLE).get_json()[0]
+        self.assertEqual(apres["next"], ["Tester un vrai appel", "Poser des GIF"])
+        self.assertEqual(apres["updated"], avant["updated"])  # pas plus frais pour autant
+        self.assertIn("edited", apres)
+        # PhoneBox : le widget texte et la carte HTML relisent le même fichier.
+        board = self.client.get("/api/dev/board?projet=awen&key=" + CLE).get_data(as_text=True)
+        self.assertIn("Tester un vrai appel", board)
+        carte = self.client.get("/api/dev/carte?projet=awen&key=" + CLE).get_data(as_text=True)
+        self.assertIn("Poser des GIF", carte)
+        # L'entrée du fil de la même session suit.
+        with self.app.app_context():
+            fil = dev_recap.read_history("awen")
+        self.assertEqual(fil[0]["avancee"], "Le coach fait son bilan à la demande")
+        self.assertEqual(fil[0]["done"], ["Bilan par bouton"])
+
+    def test_corriger_et_retirer_une_entree_du_fil(self):
+        self.poster({"project": "awen", "avancee": "Première", "done": ["a"]})
+        self.poster({"project": "awen", "avancee": "Seconde", "done": ["b"]})
+        with self.app.app_context():
+            ancienne, recente = dev_recap.read_history("awen")[::-1]
+        self.client.post("/projets/awen/fil", data={"updated": ancienne["updated"],
+                                                    "avancee": "Première, reformulée", "done": "x\ny"})
+        with self.app.app_context():
+            fil = dev_recap.read_history("awen")
+        self.assertIn("Première, reformulée", [e["avancee"] for e in fil])
+        self.client.post("/projets/awen/fil", data={"updated": recente["updated"], "action": "supprimer"})
+        self.assertEqual(self.client.get("/projets/inconnu/modifier").status_code, 404)

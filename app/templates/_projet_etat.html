@@ -27,5 +27,6 @@
   <header class="projet-tete">
     <h3>{% if lien %}<a href="{{ url_for('projets.detail', nom=p.project) }}">{{ p.project }}</a>{% else %}{{ p.project }}{% endif %}</h3>
     <span class="projet-age{{ ' perime' if p.stale }}">{% if p.stale %}en pause, {% endif %}{{ p.age_texte }}</span>
+    <a class="projet-modifier" href="{{ url_for('projets.modifier', nom=p.project) }}" title="Corriger le récap">Modifier</a>
   </header>
 {% endmacro %}

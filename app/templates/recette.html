@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_etoiles.html" as note %}
+{% block title %}{{ r.name }} | Awen{% endblock %}
+{% block content %}
+<p class="muted"><a href="{{ url_for('meals.list_meals', cat=r.category) if r.category else url_for('meals.list_meals') }}">← {{ category_labels.get(r.category, 'Recettes') }}</a></p>
+
+<div class="page-head recette-tete">
+  <h2>{{ r.name }}</h2>
+  <p class="sub">
+    {% if r.prep_minutes %}{{ r.prep_minutes }} min · {% endif %}{{ r.servings }} portion{{ 's' if r.servings > 1 }}
+    {% for t in r.tag_list %}<span class="pastille">{{ tags.get(t, t) }}</span>{% endfor %}
+  </p>
+</div>
+
+{% if r.calories %}
+<ul class="stats recette-stats">
+  <li class="stat accent"><span class="stat-label">Par portion</span>
+    <span class="stat-value">{{ r.calories }}<small>kcal</small></span></li>
+  <li class="stat"><span class="stat-label">Protéines</span>
+    <span class="stat-value">{{ '%g'|format(r.protein_g or 0) }}<small>g</small></span></li>
+  <li class="stat"><span class="stat-label">Glucides</span>
+    <span class="stat-value">{{ '%g'|format(r.carbs_g or 0) }}<small>g</small></span></li>
+  <li class="stat"><span class="stat-label">Lipides</span>
+    <span class="stat-value">{{ '%g'|format(r.fat_g or 0) }}<small>g</small></span></li>
+</ul>
+{% endif %}
+
+<section class="panel ta-note">
+  <h3>Ta note</h3>
+  {{ note.etoiles(r) }}
+  <form method="post" action="{{ url_for('meals.rate_recipe', recipe_id=r.id) }}" class="avis-form">
+    <textarea name="avis" rows="2" placeholder="Ce que tu changerais, si tu la referais…">{{ r.avis or '' }}</textarea>
+    <button type="submit" class="btn-ghost">Enregistrer l'avis</button>
+  </form>
+</section>
+
+{% if r.conseil %}
+<div class="coach-banner conseil-nutri">
+  <span class="advice-icon">🥗</span>
+  <div class="advice-body"><strong>L'avis du nutritionniste</strong><p>{{ r.conseil }}</p></div>
+</div>
+{% endif %}
+
+<div class="recette-corps">
+  {% if r.ingredients %}
+  <section>
+    <h3 class="section-title">Ingrédients</h3>
+    <ul class="ingredients">{% for l in r.ingredients.splitlines() if l.strip() %}<li>{{ l }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if r.steps %}
+  <section>
+    <h3 class="section-title">Préparation</h3>
+    <ol class="etapes">{% for l in r.steps.splitlines() if l.strip() %}<li>{{ l.split('. ', 1)[1] if l[:1].isdigit() and '. ' in l else l }}</li>{% endfor %}</ol>
+    {% if r.notes %}<p class="muted conservation">{{ r.notes }}</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<h3 class="section-title">Source</h3>
+<div class="panel source-bloc">
+  <p><strong>{{ r.source_name or 'Sans source' }}</strong>{% if r.source_author %}, {{ r.source_author }}{% endif %}
+    {% if r.source_rating %}<span class="muted"> · sur le site : {{ r.source_rating }}</span>{% endif %}</p>
+  <p class="source-liens">
+    {% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener">Voir la fiche d'origine ↗</a>{% endif %}
+    {% if r.source_more_url %}<a href="{{ r.source_more_url }}" target="_blank" rel="noopener">D'autres recettes de cette source ↗</a>{% endif %}
+    {% if r.source_name %}<a href="{{ url_for('meals.list_meals', source=r.source_name) }}">Toutes mes recettes {{ r.source_name }}</a>{% endif %}
+  </p>
+  {% if meme_source %}
+  <p class="muted">Dans ton livre, de la même source :
+    {% for m in meme_source %}<a href="{{ url_for('meals.recipe', recipe_id=m.id) }}">{{ m.name }}</a>{% if m.rating %} ({{ m.rating }}★){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>
+  {% endif %}
+  <p class="muted"><small>Quantités adaptées à la prise de masse quand c'est indiqué ; étapes
+    résumées. Le texte complet et les commentaires sont sur la fiche d'origine.</small></p>
+</div>
+{% endblock %}

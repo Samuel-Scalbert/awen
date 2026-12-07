@@ -1,92 +1,213 @@
 {% extends "base.html" %}
+{% import "_charts.html" as graph %}
 {% block title %}Plan nutrition | Awen{% endblock %}
+
+{% macro recette(nom, label=None) -%}
+  {%- if ids.get(nom) -%}<a href="{{ url_for('meals.recipe', recipe_id=ids[nom]) }}">{{ label or nom }}</a>
+  {%- else -%}{{ label or nom }}{%- endif -%}
+{%- endmacro %}
+
 {% block content %}
 <div class="page-head">
   <h2>Plan nutrition</h2>
-  <p class="sub">Prise de masse 64 → 72 kg. 1m86, petit mangeur, saute souvent le
-    petit-déjeuner. Rythme réaliste : +0,5 à 1 kg/mois, objectif atteint en 8 à 12 mois
-    (les 2-3 premiers kilos viennent plus vite : reprise d'entraînement + glycogène).</p>
+  <p class="sub">Prise de masse {{ n.POIDS_DEPART|string|replace('.', ',') }} → {{ n.POIDS_CIBLE|int }} kg.
+    1,86 m, petit appétit, budget serré. Rythme visé : +{{ n.GAIN_HEBDO_KG|string|replace('.', ',') }} kg
+    par semaine, soit les 70 kg vers le <strong>{{ echeance.strftime('%d/%m/%Y') }}</strong>.</p>
   <div class="page-links">
-    <a href="{{ url_for('meals.list_meals') }}">← Recettes</a>
+    <a href="{{ url_for('meals.list_meals') }}">📖 Recettes</a>
     <a href="{{ url_for('meals.shopping_list') }}">🛒 Liste de courses</a>
   </div>
 </div>
 
+{# ------------------------------------------------------------ Pesée #}
+<h3 class="section-title" id="pesee">Ton poids</h3>
+<div class="pesee">
+  <form class="panel pesee-form" method="post" action="{{ url_for('meals.add_weight') }}">
+    <label class="field"><span>Poids du matin, à jeun</span>
+      <input name="kg" inputmode="decimal" placeholder="65,8" required autocomplete="off"></label>
+    <label class="field"><span>Date</span>
+      <input name="date" type="date" value="{{ today.isoformat() }}"></label>
+    <button type="submit">Enregistrer</button>
+    <p class="muted"><small>3 matins par semaine, après les toilettes, avant de manger. On
+      compare les moyennes de la semaine, pas les pesées une à une : un repas salé ou une
+      séance de jambes font bouger d'un kilo.</small></p>
+  </form>
+
+  <div class="panel pesee-bilan">
+    {% if bilan %}
+    <ul class="stats">
+      <li class="stat accent"><span class="stat-label">Moyenne 7 jours</span>
+        <span class="stat-value">{{ (bilan.moyenne or bilan.dernier)|string|replace('.', ',') }}<small>kg</small></span></li>
+      <li class="stat"><span class="stat-label">Reste à prendre</span>
+        <span class="stat-value">{{ bilan.reste|string|replace('.', ',') }}<small>kg</small></span></li>
+      <li class="stat"><span class="stat-label">Rythme</span>
+        <span class="stat-value">{% if bilan.rythme is not none %}{{ '%+.1f'|format(bilan.rythme)|replace('.', ',') }}<small>kg/sem</small>{% else %}…{% endif %}</span></li>
+    </ul>
+    <p class="pesee-conseil {{ bilan.niveau }}">{{ bilan.conseil }}</p>
+    {% else %}
+    <p><strong>Aucune pesée enregistrée.</strong></p>
+    <p class="muted">Commence demain matin. Sans pesées, impossible de savoir si le plan
+      marche : c'est le poids qui dit s'il faut manger plus, pas la sensation de trop manger.</p>
+    {% endif %}
+  </div>
+</div>
+{% if chart %}{{ graph.line(chart, "Poids de corps") }}{% endif %}
+{% if pesees %}
+<details class="pesee-liste">
+  <summary>Dernières pesées</summary>
+  <ul>
+    {% for w in pesees %}
+    <li>{{ w.date.strftime('%d/%m') }} : {{ '%g'|format(w.weight_kg)|replace('.', ',') }} kg
+      <form method="post" action="{{ url_for('meals.delete_weight', weight_id=w.id) }}">
+        <button type="submit" class="btn-ghost danger" title="Supprimer cette pesée">×</button></form></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+
+{# ------------------------------------------------------------ Chiffres #}
 <h3 class="section-title">Les chiffres</h3>
 <ul class="stats">
   <li class="stat accent">
     <span class="stat-label">Cible /jour</span>
-    <span class="stat-value">2 950<small>kcal</small></span>
-    <span class="stat-note">maintenance ~2 600</span>
+    <span class="stat-value">{{ '{:,}'.format(n.CIBLES.kcal).replace(',', ' ') }}<small>kcal</small></span>
+    <span class="stat-note">maintenance ~{{ '{:,}'.format(n.MAINTENANCE_KCAL).replace(',', ' ') }}, +350</span>
   </li>
   <li class="stat">
     <span class="stat-label">Protéines</span>
-    <span class="stat-value">140-150<small>g</small></span>
-    <span class="stat-note">≈ 2 g/kg du poids cible</span>
+    <span class="stat-value">{{ n.CIBLES.proteines[0] }}-{{ n.CIBLES.proteines[1] }}<small>g</small></span>
+    <span class="stat-note">≈ 2 g par kilo, en 4-5 prises</span>
   </li>
   <li class="stat">
     <span class="stat-label">Glucides</span>
-    <span class="stat-value">380-400<small>g</small></span>
+    <span class="stat-value">{{ n.CIBLES.glucides[0] }}-{{ n.CIBLES.glucides[1] }}<small>g</small></span>
+    <span class="stat-note">le carburant des séances</span>
   </li>
   <li class="stat">
     <span class="stat-label">Lipides</span>
-    <span class="stat-value">90-100<small>g</small></span>
+    <span class="stat-value">{{ n.CIBLES.lipides[0] }}-{{ n.CIBLES.lipides[1] }}<small>g</small></span>
+    <span class="stat-note">les calories faciles</span>
   </li>
 </ul>
+<p class="muted"><small>Maintenance estimée par la formule de Mifflin-St Jeor (1,86 m,
+65,5 kg) avec 3 à 4 séances par semaine. C'est une estimation : la balance la corrige en
+deux semaines. Pas besoin de compter chaque jour ; les recettes du livre affichent leurs
+macros pour se repérer.</small></p>
 
-<h3 class="section-title">Stratégie petit mangeur</h3>
-<p>Le problème n'est pas quoi manger mais réussir à tout manger. Les règles : privilégier
-le dense en calories (huile d'olive, beurre de cacahuète, noix, lait entier — jamais
-écrémé), boire des calories (un shake passe même sans appétit), ne jamais partir de la
-maison sans une barre snickers maison, et manger 5 fois de petites quantités plutôt que
-3 gros repas qui coupent l'appétit.</p>
+{# ------------------------------------------------------------ Conseils #}
+<h3 class="section-title">Les conseils du nutritionniste</h3>
+<ol class="conseils">
+  <li><strong>Le surplus fait tout.</strong> 300 à 400 kcal au-dessus de ta maintenance suffisent.
+    Viser +0,25 à 0,4 kg par semaine : plus vite, le surplus part surtout en gras, pas en muscle.</li>
+  <li><strong>Des protéines à chaque repas.</strong> 130 à 150 g par jour, en 4 ou 5 prises de
+    30 à 40 g. Au-delà de 1,6 g par kilo le gain devient faible ; viser 2 g/kg laisse de la marge
+    les jours où un repas saute.</li>
+  <li><strong>Manger à l'heure, pas à la faim.</strong> Avec un petit appétit, la faim ne viendra
+    jamais assez souvent. Cinq prises à heure fixe, même petites, valent mieux que trois gros repas
+    qui coupent l'appétit pour la suite.</li>
+  <li><strong>Boire ses calories.</strong> Un shake de 700 kcal se boit en cinq minutes, l'assiette
+    équivalente prend une demi-heure. Lait entier partout, jamais écrémé.</li>
+  <li><strong>Densifier plutôt que grossir les portions.</strong> Huile d'olive, fromage, beurre de
+    cacahuète, crème : voir le tableau ci-dessous. Garde deux portions de légumes par jour pour la
+    digestion, mais ne les laisse pas remplir l'assiette à la place des féculents.</li>
+  <li><strong>Boire entre les repas plutôt que pendant.</strong> Un grand verre d'eau à table
+    remplit l'estomac pour rien. Bois beaucoup, mais entre les repas.</li>
+  <li><strong>Des glucides autour de la séance.</strong> Un repas avec féculents 2 à 3 h avant, le
+    shake dans l'heure qui suit.</li>
+  <li><strong>Dormir.</strong> 7 à 9 heures : le muscle se construit pendant la récupération, et le
+    manque de sommeil dérègle l'appétit.</li>
+  <li><strong>Compléments : facultatifs.</strong> La whey n'est qu'un aliment pratique (souvent la
+    protéine la moins chère au gramme). La créatine monohydrate (3 à 5 g par jour) est le complément
+    le mieux étudié pour la force et la masse, et elle ne coûte presque rien ; elle fait prendre 1 à
+    2 kg d'eau dans le muscle les premières semaines, ce n'est pas du gras. Le reste ne sert à rien.</li>
+  <li><strong>Ajuster toutes les deux semaines, pas tous les jours.</strong> Le poids stagne deux
+    semaines : +200 kcal. Il monte de plus de 0,6 kg par semaine : −200 kcal. Le bilan au-dessus te
+    le dit tout seul.</li>
+</ol>
 
-<h3 class="section-title">Journée type</h3>
+{# ------------------------------------------------------------ Boosters #}
+<h3 class="section-title">Ajouter des calories sans manger plus</h3>
 <div class="table-wrap">
   <table>
-    <thead>
-      <tr><th>Moment</th><th>Quoi</th><th>kcal</th><th>Prot</th></tr>
-    </thead>
+    <thead><tr><th>Ajout</th><th>kcal</th><th>Prot</th><th>Où</th></tr></thead>
     <tbody>
-      <tr><td>Matin <small class="muted">(même sans faim)</small></td>
-          <td>2 snickers maison + 300 ml lait entier</td><td>~570</td><td>22 g</td></tr>
-      <tr><td>Déjeuner</td><td>1 portion meal prep (ex : saumon bowl)</td><td>~650</td><td>39 g</td></tr>
-      <tr><td>Après-midi <small class="muted">(post-training)</small></td>
-          <td>Shake : 400 ml lait entier + banane + 60 g avoine + 20 g beurre de cacahuète</td>
-          <td>~710</td><td>27 g</td></tr>
-      <tr><td>Dîner</td><td>150-200 g viande/poisson + féculents généreux + légumes + huile d'olive</td>
-          <td>~800</td><td>40 g</td></tr>
-      <tr><td>Soirée</td><td>200 g fromage blanc + 20 g miel + poignée de noix</td><td>~290</td><td>17 g</td></tr>
+      <tr><td>1 c. à s. d'huile d'olive (10 g)</td><td>+90</td><td>0</td><td>sur les pâtes, le riz, les légumes</td></tr>
+      <tr><td>30 g de fromage râpé</td><td>+115</td><td>+8 g</td><td>pâtes, gratins, omelettes</td></tr>
+      <tr><td>20 g de beurre de cacahuète</td><td>+120</td><td>+5 g</td><td>shake, porridge, tartines, pancakes</td></tr>
+      <tr><td>250 ml de lait entier au lieu d'eau</td><td>+160</td><td>+8 g</td><td>porridge, purée, shake</td></tr>
+      <tr><td>1 œuf</td><td>+75</td><td>+7 g</td><td>riz sauté, pâtes, salades</td></tr>
+      <tr><td>30 g de whey</td><td>+115</td><td>+23 g</td><td>shake, porridge, fromage blanc</td></tr>
+      <tr><td>Une poignée de noix ou d'amandes (30 g)</td><td>+190</td><td>+5 g</td><td>en collation, sur un yaourt</td></tr>
+      <tr><td>2 c. à s. de crème fraîche (30 g)</td><td>+90</td><td>+1 g</td><td>sauces, soupes, purée</td></tr>
     </tbody>
   </table>
 </div>
-<p>Ajoute 30 g de whey au shake les jours d'entraînement si tu en as : +120 kcal et
-+24 g de protéines pour rien.</p>
 
-<h3 class="section-title">Meal prep — organisation hebdo</h3>
-<p>Une session de 1h30-2h le dimanche : 4 portions de plat principal (déjeuners lun-jeu,
-ex. saumon bowl), 1 batch de snickers maison (8 barres = les matins de la semaine), et les
-ingrédients du shake prêts (avoine pesée en sachets, bananes achetées). Le dîner reste le
-seul repas « frais » à cuisiner — garde-le simple : une protéine, un féculent, un légume,
-de l'huile. Les recettes sont dans
-<a href="{{ url_for('meals.list_meals') }}">Recettes meal prep</a>.</p>
-
-<h3 class="section-title">Suivi</h3>
-<p>Pèse-toi 1×/semaine, le matin à jeun, même jour même heure. Si le poids stagne
-2 semaines de suite → ajoute 200 kcal (le plus simple : +20 g de beurre de cacahuète dans
-le shake). Si tu prends plus de 1,5 kg/mois après le premier mois → retire 200 kcal.</p>
-
-<h3 class="section-title">Repères de progression</h3>
+{# ------------------------------------------------------------ Journée type #}
+<h3 class="section-title">Journée type (~3 000 kcal, ~145 g de protéines)</h3>
 <div class="table-wrap">
   <table>
-    <thead>
-      <tr><th>Étape</th><th>Poids</th><th>Échéance indicative</th></tr>
-    </thead>
+    <thead><tr><th>Moment</th><th>Quoi</th><th>kcal</th><th>Prot</th></tr></thead>
     <tbody>
-      <tr><td>Départ</td><td>64 kg</td><td>juillet 2026</td></tr>
-      <tr><td>Cap 1</td><td>67 kg</td><td>octobre 2026</td></tr>
-      <tr><td>Cap 2</td><td>70 kg</td><td>février 2027</td></tr>
-      <tr><td><strong>Objectif</strong></td><td><strong>72 kg</strong></td><td>printemps 2027</td></tr>
+      <tr><td>Matin <small class="muted">(même sans faim)</small></td>
+        <td>2 {{ recette('Snickers maison (barres petit-déj)', 'snickers maison') }} + 300 ml de lait entier.
+          <span class="muted">Plus d'appétit : un {{ recette('Overnight oats prise de masse', 'bocal d\'overnight oats') }}.</span></td>
+        <td>~570</td><td>22 g</td></tr>
+      <tr><td>Déjeuner</td>
+        <td>Une part du meal prep du dimanche : {{ recette('Chili con carne', 'chili') }},
+          {{ recette('Gratin de pâtes au poulet et champignons', 'gratin poulet-champignons') }},
+          {{ recette('Curry de poulet au lait de coco', 'curry coco') }}…</td>
+        <td>~850</td><td>45 g</td></tr>
+      <tr><td>Après-midi <small class="muted">(après la séance)</small></td>
+        <td>{{ recette('Shake prise de masse') }} ; +30 g de whey les jours de séance</td>
+        <td>~710</td><td>27 g</td></tr>
+      <tr><td>Dîner</td>
+        <td>Une recette rapide : {{ recette('Poulet teriyaki') }}, {{ recette('Tortilla espagnole') }},
+          {{ recette('Croque-monsieur') }}, {{ recette('One pot pasta au poulet', 'one pot pasta') }}…</td>
+        <td>~750</td><td>38 g</td></tr>
+      <tr><td>Soirée</td>
+        <td>200 g de fromage blanc + 20 g de miel + une poignée de noix, ou un {{ recette('Riz au lait', 'riz au lait') }}</td>
+        <td>~290</td><td>17 g</td></tr>
+    </tbody>
+  </table>
+</div>
+
+{# ------------------------------------------------------------ Semaine #}
+<h3 class="section-title">La semaine en meal prep</h3>
+<ol class="conseils">
+  <li><strong>Dimanche, 1 h 30 à 2 h :</strong> deux plats en grande quantité, un en sauce et un au
+    four. Par exemple {{ recette('Chili con carne') }} (6 parts) et
+    {{ recette('Gratin de pâtes au poulet et champignons') }} (4 parts) : dix repas, tous les
+    déjeuners et la moitié des dîners. En même temps, une fournée de
+    {{ recette('Snickers maison (barres petit-déj)', 'snickers') }} ou de
+    {{ recette('Energy balls dattes, amandes et cacahuète', 'energy balls') }} pour les matins et le sac.</li>
+  <li><strong>Mercredi soir, 30 min :</strong> un plat de relance, {{ recette('Riz cantonais') }}
+    ou {{ recette('Cake au thon') }}, pour finir la semaine.</li>
+  <li><strong>Les autres soirs :</strong> une recette rapide du livre
+    (<a href="{{ url_for('meals.list_meals', tag='rapide') }}">filtre « Rapide »</a>).</li>
+  <li><strong>Varier d'une semaine à l'autre :</strong> deux plats différents chaque dimanche, sinon
+    on se lasse et l'appétit, déjà petit, baisse encore.</li>
+</ol>
+
+{# ------------------------------------------------------------ Budget #}
+<h3 class="section-title">Les protéines les moins chères</h3>
+<p>Classées à peu près du moins cher au plus cher pour 20 g de protéines, en grande surface :
+<strong>lentilles et pois chiches</strong>, <strong>œufs</strong>, <strong>lait et fromage
+blanc</strong>, <strong>whey</strong> (achetée en sac de 1 à 2 kg), <strong>cuisses et poulet
+entier</strong>, <strong>thon en boîte</strong>, <strong>bœuf haché 15 % surgelé</strong>. Les
+filets de poulet, le saumon frais et le jambon en tranches viennent après. Les marques
+distributeur et les surgelés (poisson, haché, légumes) font la différence sur un mois.</p>
+<p><a href="{{ url_for('meals.list_meals', tag='budget') }}">Toutes les recettes petit budget</a></p>
+
+{# ------------------------------------------------------------ Repères #}
+<h3 class="section-title">Repères</h3>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Étape</th><th>Poids</th><th>Au rythme visé depuis le 07/12</th></tr></thead>
+    <tbody>
+      {% for nom, kg, quand in n.reperes() %}
+      <tr><td>{{ nom }}</td><td>{{ kg|string|replace('.', ',') }} kg</td><td>{{ quand.strftime('%d/%m/%Y') }}</td></tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>

@@ -1,3 +1,10 @@
+> **Reprise du 07/12/2026 : 65,5 → 70 kg.** Le plan à jour vit dans Awen, page
+> *Plan nutrition* (`/meals/nutrition`) : cibles et dates calculées par
+> `app/services/nutrition.py`, pesées et bilan toutes les deux semaines,
+> conseils, journée type reliée au livre de recettes (`/meals/`, catalogue dans
+> `app/recettes.py`, 49 recettes françaises avec leurs sources). Le texte
+> ci-dessous est le plan d'octobre 2026 (64 → 72 kg), gardé pour l'historique.
+
 # Plan nutrition — Prise de masse 64 → 72 kg
 
 **Profil :** Sam — 1m86, 64 kg, petit mangeur, saute souvent le petit-déjeuner.

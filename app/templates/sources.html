@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Sources des recettes | Awen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>Sources des recettes</h2>
+  <p class="sub">D'où viennent les recettes du livre. Une source te plaît ? Ses liens mènent
+    à d'autres recettes du même auteur ou de la même catégorie.</p>
+  <div class="page-links">
+    <a href="{{ url_for('meals.list_meals') }}">← Recettes</a>
+  </div>
+</div>
+
+<p class="muted"><small>Marmiton, CuisineAZ et le Journal des Femmes refusent la lecture
+  automatique : leurs recettes n'ont pas pu être récupérées. Une recette trouvée là-bas
+  s'ajoute à la main depuis le livre, avec son lien.</small></p>
+
+<div class="sources">
+{% for s in sources %}
+  <article class="panel source-carte">
+    <header>
+      <h3><a href="{{ url_for('meals.list_meals', source=s.nom) }}">{{ s.nom }}</a></h3>
+      <span class="muted">{{ s.recettes|length }} recette{{ 's' if s.recettes|length > 1 }}
+        {%- if s.moyenne %} · ta moyenne <strong class="moyenne">{{ s.moyenne|string|replace('.', ',') }}★</strong> sur {{ s.notees }}{% endif %}</span>
+    </header>
+    {% if s.auteurs %}
+    <ul class="auteurs">
+      {% for auteur, n in s.auteurs.most_common() %}
+      <li>{{ auteur }} <span class="muted">({{ n }})</span>
+        {% if s.liens.get(auteur) %}· <a href="{{ s.liens[auteur] }}" target="_blank" rel="noopener">d'autres recettes ↗</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted"><small>{% for r in s.recettes %}<a href="{{ url_for('meals.recipe', recipe_id=r.id) }}">{{ r.name }}</a>{% if r.rating %} {{ r.rating }}★{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</small></p>
+  </article>
+{% endfor %}
+</div>
+{% endblock %}

@@ -243,6 +243,7 @@ function Invoke-Synth {
     # Le cap du projet change rarement : on le redonne au modele pour qu'il
     # le reprenne au lieu d'en inventer un nouveau a chaque session.
     $previousGoal = ''
+    Sync-FromServer
     if (Test-Path -LiteralPath $recapPath) {
         try { $previousGoal = [string] (Get-Content -LiteralPath $recapPath -Raw -Encoding UTF8 | ConvertFrom-Json).objectif } catch { }
     }
@@ -346,6 +347,48 @@ Chaque element fait moins de 100 caracteres. Ecris en francais.
     Invoke-Push
 }
 
+# --- Corrections faites dans Awen -------------------------------------------
+
+function Sync-FromServer {
+    # La page Projets d'Awen laisse corriger un recap (champ `edited`). Le PC
+    # reprend alors la version d'Awen : sinon le demarrage suivant relirait
+    # l'ancienne, et la synthese suivante reecrirait l'ancien objectif.
+    # Delai court : un serveur eteint ne doit pas ralentir un demarrage.
+    if (-not $ApiKey) { return }
+    $remote = $null
+    try {
+        $remote = Invoke-RestMethod -Uri "$Server/api/dev/recaps?projet=$slug" `
+            -Headers @{ 'X-API-Key' = $ApiKey } -TimeoutSec 2
+    } catch { return }
+    $r = @($remote) | Select-Object -First 1
+    if (-not $r -or -not $r.edited) { return }
+
+    $localEdited = ''
+    if (Test-Path -LiteralPath $recapPath) {
+        try { $localEdited = [string] (Get-Content -LiteralPath $recapPath -Raw -Encoding UTF8 | ConvertFrom-Json).edited } catch { }
+    }
+    if ($localEdited -eq [string] $r.edited) { return }
+
+    $recap = [ordered]@{
+        project     = $slug
+        branch      = [string] $r.branch
+        objectif    = [string] $r.objectif
+        avancee     = [string] $r.avancee
+        stopped_at  = [string] $r.stopped_at
+        done        = @($r.done)
+        next        = @($r.next)
+        blockers    = @($r.blockers)
+        dirty       = $r.dirty
+        last_commit = [string] $r.last_commit
+        host        = [string] $r.host
+        edited      = [string] $r.edited
+    }
+    try {
+        $recap | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $recapPath -Encoding UTF8
+        Write-Verbose "Recap corrige dans Awen repris ($($r.edited))."
+    } catch { }
+}
+
 # --- Mode prime : recap.json -> contexte de la session neuve ---------------
 
 function Invoke-Prime {
@@ -353,6 +396,9 @@ function Invoke-Prime {
     # sur stdout est injecte dans le contexte avant le premier prompt : on reste
     # court, et on se tait quand il n'y a rien a dire. Pas de reseau, pas de
     # diffstat, aucune erreur qui remonte -- un demarrage ne doit jamais casser.
+    # Seule exception au « pas de reseau » : deux secondes au plus pour
+    # reprendre une correction faite dans Awen.
+    Sync-FromServer
     if (-not (Test-Path -LiteralPath $recapPath)) { return }
 
     $recap = $null

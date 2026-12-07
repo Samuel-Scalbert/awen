@@ -1,20 +1,65 @@
 {% extends "base.html" %}
-{% block title %}Meal prep | Awen{% endblock %}
+{% import "_etoiles.html" as note %}
+{% block title %}Recettes | Awen{% endblock %}
 {% block content %}
 <div class="page-head">
-  <h2>Recettes meal prep</h2>
-  <p class="sub">Les macros sont par portion — c'est ce qui alimente la liste de courses.</p>
+  <h2>Livre de recettes</h2>
+  <p class="sub">{{ total }} recettes, {{ notees }} notée{{ 's' if notees > 1 }}. Une envie ?
+    Filtre, cuisine, mets une note. Macros par portion, calculées depuis les ingrédients.</p>
   <div class="page-links">
-    <a href="{{ url_for('meals.nutrition') }}">🎯 Plan nutrition</a>
+    <a href="{{ url_for('meals.nutrition_plan') }}">🎯 Plan nutrition</a>
     <a href="{{ url_for('meals.shopping_list') }}">🛒 Liste de courses</a>
+    <a href="{{ url_for('meals.sources') }}">🔗 Sources</a>
   </div>
 </div>
+
+<nav class="filtres" aria-label="Catégories">
+  <a href="{{ lien(cat='') }}" class="{{ 'on' if not cat }}">Toutes <small>{{ total }}</small></a>
+  {% for c, label in categories %}{% if counts[c] %}
+  <a href="{{ lien(cat=c) }}" class="{{ 'on' if cat == c }}">{{ label }} <small>{{ counts[c] }}</small></a>
+  {% endif %}{% endfor %}
+</nav>
+<nav class="filtres secondaires" aria-label="Affiner">
+  {% for t, label in tags.items() %}
+  <a href="{{ lien(tag='' if tag == t else t) }}" class="{{ 'on' if tag == t }}">{{ label }}</a>
+  {% endfor %}
+  <a href="{{ lien(pas_essayees='' if pas_essayees else '1') }}" class="{{ 'on' if pas_essayees }}">Pas encore essayées</a>
+  <span class="tri">Trier :
+    {% for k, (label, _f) in tris.items() %}<a href="{{ lien(tri=k) }}" class="{{ 'on' if tri == k }}">{{ label }}</a>{% endfor %}
+  </span>
+</nav>
+{% if source %}
+<p class="filtre-actif">Source : <strong>{{ source }}</strong> · <a href="{{ lien(source='') }}">toutes les sources</a></p>
+{% endif %}
+
+<ul class="recettes-grille">
+  {% for r in recipes %}
+  <li class="recette-carte">
+    <span class="recette-cat">{{ category_labels.get(r.category, 'Autres') }}</span>
+    <a class="recette-nom" href="{{ url_for('meals.recipe', recipe_id=r.id) }}">{{ r.name }}</a>
+    {% if r.calories %}
+    <p class="recette-macros"><strong>{{ r.calories }}</strong> kcal · <strong>{{ '%g'|format(r.protein_g or 0) }}</strong> g prot
+      <span class="muted">· {{ '%g'|format(r.carbs_g or 0) }} g gluc · {{ '%g'|format(r.fat_g or 0) }} g lip</span></p>
+    {% endif %}
+    <p class="recette-meta">
+      {% if r.prep_minutes %}{{ r.prep_minutes }} min · {% endif %}{{ r.servings }} portion{{ 's' if r.servings > 1 }}
+      {% for t in r.tag_list %}<span class="pastille">{{ tags.get(t, t) }}</span>{% endfor %}
+    </p>
+    <p class="recette-source">{{ r.source_name or 'Sans source' }}{% if r.source_rating and 'avis' in r.source_rating %} · {{ r.source_rating }}{% endif %}</p>
+    {{ note.etoiles(r, request.full_path) }}
+  </li>
+  {% else %}
+  <li class="muted">Aucune recette pour ces filtres. <a href="{{ url_for('meals.list_meals') }}">Tout afficher</a></li>
+  {% endfor %}
+</ul>
 
 <details class="batch-form">
   <summary>➕ Ajouter une recette</summary>
   <form class="form-grid" method="post" action="{{ url_for('meals.add_recipe') }}">
     <label class="field field-wide full"><span>Nom de la recette</span>
       <input name="name" placeholder="Ex : Poulet riz curry" required></label>
+    <label class="field"><span>Catégorie</span>
+      <select name="category">{% for c, label in categories %}<option value="{{ c }}">{{ label }}</option>{% endfor %}</select></label>
     <label class="field"><span>Portions</span>
       <input name="servings" type="number" min="1" value="1"></label>
     <label class="field"><span>kcal / portion</span>
@@ -25,33 +70,18 @@
       <input name="carbs_g" type="number" step="0.1" placeholder="60"></label>
     <label class="field"><span>Lipides (g)</span>
       <input name="fat_g" type="number" step="0.1" placeholder="25"></label>
+    <label class="field"><span>Source (site ou personne)</span>
+      <input name="source_name" placeholder="750g, maman, Recette perso…"></label>
+    <label class="field field-wide"><span>Lien de la fiche</span>
+      <input name="source_url" type="url" placeholder="https://…"></label>
     <label class="field full"><span>Ingrédients</span>
-      <textarea name="ingredients" placeholder="Un ingrédient par ligne, ou séparés par des virgules"></textarea></label>
+      <textarea name="ingredients" placeholder="Un ingrédient par ligne"></textarea></label>
     <label class="field full"><span>Préparation</span>
       <textarea name="steps" placeholder="1. …"></textarea></label>
     <div class="full" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
-      <label class="check-inline"><input type="checkbox" name="is_favorite"> Favori ⭐</label>
+      {% for t, label in tags.items() %}<label class="check-inline"><input type="checkbox" name="tags" value="{{ t }}"> {{ label }}</label>{% endfor %}
       <button type="submit">Ajouter la recette</button>
     </div>
   </form>
 </details>
-
-<ul class="recipes">
-  {% for r in recipes %}
-    <li>
-      <details>
-        <summary>{% if r.is_favorite %}⭐ {% endif %}<strong>{{ r.name }}</strong>
-          {% if r.calories %}<span class="muted">— {{ r.calories }} kcal ·
-            {{ '%g'|format(r.protein_g or 0) }} g prot ·
-            {{ '%g'|format(r.carbs_g or 0) }} g gluc ·
-            {{ '%g'|format(r.fat_g or 0) }} g lip</span>{% endif %}</summary>
-        {% if r.notes %}<p class="pre"><em>{{ r.notes }}</em></p>{% endif %}
-        {% if r.ingredients %}<p><strong>Ingrédients :</strong></p><p class="pre">{{ r.ingredients }}</p>{% endif %}
-        {% if r.steps %}<p><strong>Préparation :</strong></p><p class="pre">{{ r.steps }}</p>{% endif %}
-      </details>
-    </li>
-  {% else %}
-    <li>Aucune recette enregistrée.</li>
-  {% endfor %}
-</ul>
 {% endblock %}

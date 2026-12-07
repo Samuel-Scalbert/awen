@@ -44,7 +44,9 @@ def post_recap():
 @bp.route("/recaps")
 def get_recaps():
     _check_key()
-    return jsonify(load_recaps())
+    # ?projet=awen : le PC relit au démarrage la version d'Awen, corrigée
+    # peut-être depuis la page Projets.
+    return jsonify(load_recaps(_projet()))
 
 
 @bp.route("/board")

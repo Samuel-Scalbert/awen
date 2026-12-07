@@ -68,17 +68,22 @@ def create_app(config_class=Config):
                            apply_october_feedback,
                            apply_pull_feedback,
                            ensure_levees_petites_equipes,
-                           ensure_program_block, ensure_recipe_servings,
+                           ensure_program_block, ensure_recipe_book_columns,
+                           ensure_recipe_servings, sync_recettes,
                            ensure_set_rir, gym_in_pounds, plyo_as_session,
                            seed_default_recipes, seed_plyo_block, seed_program)
         # Les migrations de schéma d'abord : les fonctions de seed passent par
         # l'ORM, qui sélectionne toutes les colonnes du modèle — une colonne
         # encore absente de la base ferait échouer le simple comptage.
+        # Les colonnes du livre avant ensure_recipe_servings : celle-ci lit
+        # les recettes par l'ORM, qui demande déjà toutes les colonnes.
+        ensure_recipe_book_columns()
         ensure_recipe_servings()
         ensure_program_block()
         ensure_set_rir()
         ensure_levees_petites_equipes()
         seed_default_recipes()
+        sync_recettes()
         seed_program()
         seed_plyo_block()
         apply_pull_feedback()

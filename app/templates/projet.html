@@ -14,7 +14,7 @@
   </p>
 </article>
 
-<h3 class="section-title">Le fil du projet</h3>
+<h3 class="section-title" id="fil">Le fil du projet</h3>
 {% if p.fil %}
 <ol class="fil">
   {% for e in p.fil %}
@@ -23,6 +23,20 @@
     <div>
       {% if e.avancee %}<p class="fil-titre">{{ e.avancee }}</p>{% endif %}
       {% if e.done %}<ul>{% for d in e.done %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+      <details class="fil-edition">
+        <summary>Modifier</summary>
+        <form method="post" action="{{ url_for('projets.fil', nom=p.project) }}">
+          <input type="hidden" name="updated" value="{{ e.updated }}">
+          <label class="field"><span>Avancée</span>
+            <input name="avancee" value="{{ e.avancee or '' }}" maxlength="200"></label>
+          <label class="field"><span>Fait <small class="muted">(une étape par ligne)</small></span>
+            <textarea name="done" rows="3">{{ (e.done or [])|join('\n') }}</textarea></label>
+          <div class="fil-actions">
+            <button type="submit" name="action" value="modifier">Enregistrer</button>
+            <button type="submit" name="action" value="supprimer" class="btn-ghost danger">Retirer du fil</button>
+          </div>
+        </form>
+      </details>
     </div>
   </li>
   {% endfor %}

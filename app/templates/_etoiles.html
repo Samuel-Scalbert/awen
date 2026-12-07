@@ -1,0 +1,14 @@
+{# Ta note d'une recette : cinq boutons, un clic enregistre. Recliquer sur
+   la note en cours l'efface (pas encore essayée). #}
+{% macro etoiles(r, retour=None) %}
+<form class="etoiles" method="post" action="{{ url_for('meals.rate_recipe', recipe_id=r.id) }}"
+      aria-label="Ta note">
+  {% if retour %}<input type="hidden" name="next" value="{{ retour }}">{% endif %}
+  {% for i in range(1, 6) %}
+  <button type="submit" name="rating" value="{{ 0 if r.rating == i else i }}"
+          class="{{ 'on' if r.rating and i <= r.rating }}"
+          title="{{ 'Effacer la note' if r.rating == i else i ~ ' sur 5' }}">★</button>
+  {% endfor %}
+  {% if not r.rating %}<span class="etoiles-vide">pas encore essayée</span>{% endif %}
+</form>
+{% endmacro %}

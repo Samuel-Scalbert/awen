@@ -115,14 +115,105 @@ def save_recap(payload):
         previous = _read_json(target) or {}
         if isinstance(previous.get("objectif"), str):
             recap["objectif"] = previous["objectif"]
+    _write_json(target, recap)
+    _append_history(recap)
+    return recap
+
+
+def _write_json(target, data):
     # Écriture par fichier temporaire puis remplacement : PhoneBox relit
     # toutes les N secondes et ne doit jamais tomber sur un JSON à moitié
     # écrit. os.replace est atomique sur le même système de fichiers.
-    tmp = target.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(recap, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = target.with_suffix(target.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(target)
-    _append_history(recap)
+
+
+# Ce que la page Projets laisse corriger : le contenu du récap, pas l'état
+# git (branche, fichiers non commités), qui vient du PC et y retournerait.
+EDITABLE_TEXT = ("objectif", "avancee", "stopped_at")
+EDITABLE_LISTS = ("done", "next", "blockers")
+
+
+def _texte(value):
+    return " ".join(value.split())[:200] if isinstance(value, str) else ""
+
+
+def update_recap(project, fields):
+    """Corrige le récap courant d'un projet depuis Awen. None si inconnu.
+
+    `updated` ne bouge pas : corriger une phrase ne rend pas le projet plus
+    frais. `edited` date la correction ; le PC s'en sert au démarrage de la
+    session suivante pour reprendre la version d'Awen plutôt que la sienne.
+    L'entrée du fil issue de la même session suit la correction.
+    """
+    if not isinstance(project, str) or not _SLUG_RE.match(project):
+        return None
+    target = recaps_dir() / f"{project}.json"
+    recap = _read_json(target)
+    if recap is None:
+        return None
+    for field in EDITABLE_TEXT:
+        if field in fields:
+            recap[field] = _texte(fields[field])
+    for field in EDITABLE_LISTS:
+        if field in fields:
+            recap[field] = _clean_list(fields[field])
+    recap["edited"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    _write_json(target, recap)
+    update_history_entry(project, recap.get("updated"),
+                         {k: recap[k] for k in ("avancee", "done", "stopped_at")})
     return recap
+
+
+def _rewrite_history(project, transform):
+    """Réécrit le fil d'un projet ; `transform(entry)` rend l'entrée, une
+    entrée modifiée, ou None pour la retirer. Renvoie True si une entrée a
+    changé. Réécriture complète par fichier temporaire : le fil compte
+    quelques centaines de lignes au plus."""
+    path = _history_path(project)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    out, changed = [], False
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            out.append(line)
+            continue
+        new = transform(entry)
+        if new is not entry:
+            changed = True
+        if new is not None:
+            out.append(json.dumps(new, ensure_ascii=False))
+    if changed:
+        tmp = path.with_suffix(".jsonl.tmp")
+        tmp.write_text("".join(l + "\n" for l in out), encoding="utf-8")
+        tmp.replace(path)
+    return changed
+
+
+def update_history_entry(project, updated, fields):
+    """Corrige l'entrée du fil datée `updated`."""
+    if not updated or not isinstance(project, str) or not _SLUG_RE.match(project):
+        return False
+    clean = {}
+    if "avancee" in fields:
+        clean["avancee"] = _texte(fields["avancee"])
+    if "stopped_at" in fields:
+        clean["stopped_at"] = _texte(fields["stopped_at"])
+    if "done" in fields:
+        clean["done"] = _clean_list(fields["done"])
+    return _rewrite_history(project, lambda e: dict(e, **clean) if e.get("updated") == updated else e)
+
+
+def delete_history_entry(project, updated):
+    """Retire l'entrée du fil datée `updated` (une session sans intérêt)."""
+    if not updated or not isinstance(project, str) or not _SLUG_RE.match(project):
+        return False
+    return _rewrite_history(project, lambda e: None if e.get("updated") == updated else e)
 
 
 def _history_path(project):

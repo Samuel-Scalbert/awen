@@ -93,6 +93,56 @@ def ensure_recipe_servings():
     db.session.commit()
 
 
+RECIPE_BOOK_COLUMNS = {
+    "category": "VARCHAR(30)", "tags": "VARCHAR(120)", "prep_minutes": "INTEGER",
+    "conseil": "TEXT", "source_name": "VARCHAR(80)", "source_author": "VARCHAR(120)",
+    "source_url": "VARCHAR(300)", "source_more_url": "VARCHAR(300)",
+    "source_rating": "VARCHAR(60)", "rating": "INTEGER", "avis": "TEXT",
+}
+
+
+def ensure_recipe_book_columns():
+    """Migration légère : les colonnes du livre de recettes (catégorie,
+    source, note) sur les bases d'avant décembre 2026."""
+    cols = {row[1] for row in
+            db.session.execute(sqltext("PRAGMA table_info(recipes)"))}
+    for name, kind in RECIPE_BOOK_COLUMNS.items():
+        if name not in cols:
+            db.session.execute(sqltext(f"ALTER TABLE recipes ADD COLUMN {name} {kind}"))
+    db.session.commit()
+
+
+def sync_recettes():
+    """Fait entrer dans la base les recettes du livre (app/recettes.py) qui
+    n'y sont pas encore, repérées par leur nom.
+
+    Une recette déjà en base n'est jamais réécrite : ta note, ton avis et
+    tes retouches priment sur le catalogue. Les trois recettes d'avant le
+    livre reçoivent seulement leur catégorie, si elles n'en ont pas.
+    """
+    from .recettes import ANCIENNES, RECETTES
+    from .services.nutrition import macros
+
+    present = {r.name: r for r in Recipe.query.all()}
+    for name, (category, tags) in ANCIENNES.items():
+        r = present.get(name)
+        if r is not None and not r.category:
+            r.category = category
+            r.tags = ",".join(tags)
+            r.source_name = r.source_name or "Recette perso"
+    for data in RECETTES:
+        if data["name"] in present:
+            continue
+        fields = {k: v for k, v in data.items() if k not in ("ingredients", "steps", "tags")}
+        fields.update(macros(data["ingredients"], data["servings"]))
+        db.session.add(Recipe(
+            ingredients="\n".join(label for label, _g, _k in data["ingredients"]),
+            steps="\n".join(f"{i}. {s}" for i, s in enumerate(data["steps"], 1)),
+            tags=",".join(data["tags"]),
+            **fields))
+    db.session.commit()
+
+
 def seed_default_recipes():
     if Recipe.query.count() > 0:
         return

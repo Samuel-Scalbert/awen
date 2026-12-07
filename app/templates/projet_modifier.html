@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Modifier {{ p.project }} · Projets · Awen{% endblock %}
+{% block content %}
+<p class="muted"><a href="{{ url_for('projets.detail', nom=p.project) }}">← {{ p.project }}</a></p>
+<div class="page-head">
+  <h2>Corriger le récap de {{ p.project }}</h2>
+</div>
+<p class="muted">Ce que tu changes ici s'affiche sur la page Projets, sur PhoneBox,
+  et sera relu par Claude au démarrage de la prochaine session.</p>
+
+<form class="form-grid recap-form" method="post">
+  <label class="field full"><span>Cap du projet</span>
+    <input name="objectif" value="{{ p.objectif or '' }}" maxlength="200"
+           placeholder="À quoi le projet doit servir, une fois fini"></label>
+  <label class="field full"><span>Dernière avancée</span>
+    <input name="avancee" value="{{ p.avancee or '' }}" maxlength="200"
+           placeholder="Ce que la dernière session a fait progresser, vu de loin"></label>
+  <label class="field full"><span>Où on s'est arrêté</span>
+    <input name="stopped_at" value="{{ p.stopped_at or '' }}" maxlength="200"></label>
+  <label class="field full"><span>Fait <small class="muted">(une étape par ligne)</small></span>
+    <textarea name="done" rows="3">{{ p.done|join('\n') }}</textarea></label>
+  <label class="field full"><span>Ensuite <small class="muted">(une étape par ligne)</small></span>
+    <textarea name="next" rows="3">{{ p.next|join('\n') }}</textarea></label>
+  <label class="field full"><span>Bloquant <small class="muted">(un point par ligne)</small></span>
+    <textarea name="blockers" rows="2">{{ p.blockers|join('\n') }}</textarea></label>
+  <div class="full"><button type="submit">Enregistrer</button></div>
+</form>
+{% endblock %}
