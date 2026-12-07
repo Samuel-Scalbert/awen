@@ -47,7 +47,9 @@
     {% if r.stale %}<span class="chip vieux">périmé</span>{% endif %}
   </div>
 
-  {% if r.stopped_at %}<p class="arret">{{ r.stopped_at }}</p>{% endif %}
+  {# L'avancée dit où en est le projet ; « arrêté à » seulement pour les
+     récaps d'avant, qui n'en ont pas. #}
+  {% if r.avancee or r.stopped_at %}<p class="arret">{{ r.avancee or r.stopped_at }}</p>{% endif %}
 
   {% if r.blockers %}
   <div class="bloque">

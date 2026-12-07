@@ -201,6 +201,7 @@ if __name__ == "__main__":
         self.assertIn("Tester un vrai appel", board)
         carte = self.client.get("/api/dev/carte?projet=awen&key=" + CLE).get_data(as_text=True)
         self.assertIn("Poser des GIF", carte)
+        self.assertIn("Le coach fait son bilan à la demande", carte)  # l'avancée en tête
         # L'entrée du fil de la même session suit.
         with self.app.app_context():
             fil = dev_recap.read_history("awen")
