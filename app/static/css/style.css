@@ -1406,6 +1406,60 @@ form.cancel { justify-content: flex-start; }
 .fam-e { --fam: var(--fam-e); }
 .fam-f { --fam: var(--fam-f); }
 
+/* Les trois volets de la recherche (10/12/2026). PO garde la menthe de
+   l'ancienne famille A, Builder IA le vert d'eau de F. */
+.fam-ppo { --fam: var(--info); }
+.fam-po { --fam: var(--accent); }
+.fam-ia { --fam: var(--fam-f); }
+
+/* Onglets : la journée, un par volet, puis les engagements. Ils défilent au
+   doigt sur téléphone, comme les jours. */
+.jw-tabs {
+  display: flex;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-4);
+  padding-bottom: var(--s-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.jw-tabs a {
+  --fam: var(--accent);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.5rem;
+  padding: .35rem .85rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted-strong);
+  font-size: .86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color .18s var(--ease), background .18s var(--ease);
+}
+.jw-tabs a.eng { --fam: var(--vol); }
+.jw-tabs a:hover { border-color: color-mix(in srgb, var(--fam) 50%, transparent); text-decoration: none; }
+.jw-tabs a .n { color: var(--muted); font-weight: 500; }
+.jw-tabs a.active {
+  background: color-mix(in srgb, var(--fam) 12%, transparent);
+  border-color: color-mix(in srgb, var(--fam) 55%, transparent);
+  color: var(--fam);
+}
+.jw-tabs a.active .n { color: var(--fam); font-weight: 700; }
+.jw-volet > .sub { margin: 0 0 var(--s-4); }
+.jw-volet-day {
+  margin: var(--s-5) 0 var(--s-3);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.jw-volet-day a { color: inherit; }
+.jw-volet .jw-offer + .jw-offer { margin-top: var(--s-3); }
+
 .jw-alert {
   margin: 0 0 var(--s-4);
   padding: var(--s-3) var(--s-4);
@@ -1759,6 +1813,28 @@ form.cancel { justify-content: flex-start; }
   font-size: .9rem;
 }
 .btn.vol { width: 100%; background: var(--vol); color: #2b1408; }
+
+/* Le freelance : la même carte que le bénévolat, en violet. */
+:root { --free: #b8a4ff; }
+.jw-volunteer.free {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--free) 8%, transparent), transparent 10rem),
+    var(--bg-sunken);
+  border-color: color-mix(in srgb, var(--free) 45%, transparent);
+}
+.jw-volunteer.free .jw-vol-ico {
+  background: color-mix(in srgb, var(--free) 16%, transparent);
+  border-color: color-mix(in srgb, var(--free) 45%, transparent);
+}
+.jw-volunteer.free .jw-vol-head h3 { color: var(--free); }
+.jw-count.free { text-decoration: none; }
+.jw-count.free strong { color: var(--free); }
+.jw-chip.free {
+  background: color-mix(in srgb, var(--free) 12%, transparent);
+  border-color: color-mix(in srgb, var(--free) 45%, transparent);
+  color: var(--free);
+}
+.btn.free { width: 100%; background: var(--free); color: #1b1030; }
 
 .jw-sections { margin-top: var(--s-5); }
 .jw-section {

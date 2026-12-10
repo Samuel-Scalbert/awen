@@ -13,9 +13,10 @@ from ..models.levee import STATUTS
 from ..services import lettres as lettres_svc
 from ..services import levees as levees_svc
 from ..services import rattrapage
-from ..services.job_watch import (FAMILIES, cap, family_totals, freshness,
+from ..services.job_watch import (VOLETS, cap, family_totals, freshness,
                                   get_cover_letters, get_daily_reports,
-                                  get_report, letters_dir, read_cover_letter)
+                                  get_report, letters_dir, read_cover_letter,
+                                  split_rows)
 
 bp = Blueprint("jobs", __name__, url_prefix="/jobs")
 
@@ -66,10 +67,15 @@ def _prepare(report):
         o["links_note_html"] = _render_md(o["links_note"])
         for x in o["other_sections"]:
             x["html"] = _render_md(x["text"])
-    for m in report["missions"]:
+    missions = [(m, [("Engagement", m["commitment"]), ("Places", m["places"])])
+                for m in report["missions"]]
+    missions += [(m, [("TJM", m["rate"]), ("Durée", m["duration"]),
+                      ("Démarrage", m["start"]), ("Expérience", m["experience"]),
+                      ("Via", m["via"])])
+                 for m in report["freelance"]]
+    for m, facts in missions:
         m["why_html"] = _render_md(m["sections"].get("why", ""))
         m["caveat_html"] = _render_md(m["sections"].get("caveat", ""))
-        facts = [("Engagement", m["commitment"]), ("Places", m["places"])]
         facts += [(f["label"], f["value"]) for f in m["other_fields"]]
         m["facts"] = [(label, _render_inline(cap(v))) for label, v in facts if v]
         for x in m["other_sections"]:
@@ -95,11 +101,7 @@ def _prepare(report):
     report["raw_html"] = _render_md(report["raw"])
     kinds = [o["verdict"]["kind"] for o in report["offers"] if o["verdict"]]
     report["n_go"], report["n_maybe"] = kinds.count("go"), kinds.count("maybe")
-    split = report["split"]
-    report["split_rows"] = [
-        {"letter": k, "label": label, "seen": split["seen"].get(k, 0),
-         "kept": split["kept"].get(k, 0)}
-        for k, label in FAMILIES.items()] if split else []
+    report["split_rows"] = split_rows(report["split"])
 
 
 @bp.route("/lettres")
@@ -293,28 +295,72 @@ def download_letter(filename):
     return send_from_directory(base, filename, as_attachment=True)
 
 
+# Les onglets de la page : la veille jour par jour, un onglet par volet de
+# la recherche, et les engagements qui ne sont pas un CDI.
+ONGLETS = {"jour": "Par jour", **VOLETS, "engagements": "Bénévolat et freelance"}
+
+
+def _onglets(reports):
+    """Chaque onglet et ce qu'il compte sur les jours chargés."""
+    offres = [o for r in reports for o in r["offers"]]
+    n = {code: sum(1 for o in offres if o["volet"] and o["volet"]["code"] == code)
+         for code in VOLETS}
+    n["engagements"] = sum(len(r["missions"]) + len(r["freelance"])
+                           for r in reports)
+    return [{"code": code, "label": label, "n": n.get(code)}
+            for code, label in ONGLETS.items()]
+
+
+def _lettres(refs):
+    """Les lettres déjà commencées, par référence d'offre « jour#rang »."""
+    if not refs:
+        return {}
+    return {l.offre_ref: l for l in (CoverLetter.query
+                                     .filter(CoverLetter.offre_ref.in_(refs))
+                                     .order_by(CoverLetter.id))}
+
+
 @bp.route("/")
 def daily_jobs():
     reports = get_daily_reports(limit=14)
+    vue = request.args.get("vue", "jour")
+    vue = vue if vue in ONGLETS else "jour"
     sel = banner = families = None
+    jours, onglets = [], []
+    lettres, rattrapees = {}, []
     if reports:
+        banner = freshness(reports)
+        families = family_totals(reports)
+        onglets = _onglets(reports)
+    if reports and vue != "jour":
+        # Un volet, ou les engagements, sur les quatorze derniers jours :
+        # un jour n'en retient qu'une ou deux, on les veut ensemble.
+        for r in reports:
+            _prepare(r)
+            if vue == "engagements":
+                items = r["missions"] + r["freelance"]
+            else:
+                items = [o for o in r["offers"]
+                         if o["volet"] and o["volet"]["code"] == vue]
+            for i, o in enumerate(r["offers"], 1):
+                o["ref"] = r["dirname"] + "#" + str(o["rank"] or i)
+            if items:
+                jours.append({"rapport": r, "liste": items})
+        lettres = _lettres([o["ref"] for j in jours for o in j["liste"]
+                            if "ref" in o])
+    elif reports:
         wanted = request.args.get("jour", "")
         sel = next((r for r in reports if r["dirname"] == wanted), None)
         if sel is None and wanted:
             sel = get_report(wanted)
         sel = sel or reports[0]
         _prepare(sel)
-        banner = freshness(reports)
-        families = family_totals(reports)
-    # Une offre qui a déjà sa lettre mène à cette lettre : « Écrire la
-    # lettre » rouvrait sinon un formulaire vide, et la lettre commencée
-    # depuis le PC semblait perdue quand on revenait depuis le téléphone.
-    lettres, rattrapees = {}, []
-    if sel:
-        for l in (CoverLetter.query
-                  .filter(CoverLetter.offre_ref.like(sel["dirname"] + "#%"))
-                  .order_by(CoverLetter.id)):
-            lettres[l.offre_ref] = l
+        for i, o in enumerate(sel["offers"], 1):
+            o["ref"] = sel["dirname"] + "#" + str(o["rank"] or i)
+        # Une offre qui a déjà sa lettre mène à cette lettre : « Écrire la
+        # lettre » rouvrait sinon un formulaire vide, et la lettre commencée
+        # depuis le PC semblait perdue quand on revenait depuis le téléphone.
+        lettres = _lettres([o["ref"] for o in sel["offers"]])
         rattrapees = (OffreRattrapee.query.filter_by(rapport=sel["dirname"])
                       .order_by(OffreRattrapee.id).all())
         for o in rattrapees:
@@ -322,7 +368,8 @@ def daily_jobs():
             o.lettre = (CoverLetter.query.filter_by(offre_ref=o.ref)
                         .order_by(CoverLetter.id.desc()).first())
             o.motif_html = _render_inline(o.motif_ecart)
-    return render_template("jobs.html", reports=reports, sel=sel,
+    return render_template("jobs.html", reports=reports, sel=sel, vue=vue,
+                           onglets=onglets, jours=jours,
                            banner=banner, families=families, lettres=lettres,
                            rattrapees=rattrapees)
 

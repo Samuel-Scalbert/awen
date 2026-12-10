@@ -147,12 +147,17 @@ def _veille_emploi():
     veille = {"date": r.get("date_fr"),
               "offres": [o["title"] + (f" ({o['verdict']['label']})"
                                        if o.get("verdict") else "")
+                         + (f" [volet {o['volet']['label']}]"
+                            if o.get("volet") else "")
                          for o in r.get("offers", [])]}
     # Le bénévolat n'apparaît que les jours où la veille en propose : une
     # clé vide inviterait le modèle à en parler pour ne rien dire.
     if r.get("missions"):
         veille["benevolat"] = [f"{m['title']} ({m['org']})" if m["org"]
                                else m["title"] for m in r["missions"]]
+    if r.get("freelance"):
+        veille["freelance"] = [f"{m['title']} ({m['org']})" if m["org"]
+                               else m["title"] for m in r["freelance"]]
     return veille
 
 

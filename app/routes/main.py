@@ -93,6 +93,7 @@ def _veille():
         "go": verdicts.count("go"),
         "premiere": r["offers"][0] if r["offers"] else None,
         "missions": len(r["missions"]),
+        "freelance": len(r["freelance"]),
         "alerte": freshness(reports),
     }
 

@@ -79,6 +79,9 @@
     {% if veille.missions %}
     <p class="today-more">{{ veille.missions }} mission{{ 's' if veille.missions > 1 }} de bénévolat à regarder.</p>
     {% endif %}
+    {% if veille.freelance %}
+    <p class="today-more">{{ veille.freelance }} mission{{ 's' if veille.freelance > 1 }} freelance à regarder.</p>
+    {% endif %}
     {% endif %}
     <p class="today-foot"><a href="{{ url_for('jobs.daily_jobs') }}">Lire la veille</a></p>
   </div>

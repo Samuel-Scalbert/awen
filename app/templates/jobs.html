@@ -1,5 +1,129 @@
 {% extends "base.html" %}
 {% block title %}Jobs | Awen{% endblock %}
+{# Une offre retenue : la même carte dans la journée et dans un volet. #}
+{% macro offre(o, index, lettres) %}
+<article class="jw-offer {{ o.verdict.kind if o.verdict }}" id="offre-{{ o.ref|replace('#', '-') }}">
+  <header class="jw-offer-head">
+    <span class="jw-rank">{{ o.rank or index }}</span>
+    <div class="jw-titles">
+      <h4>{{ o.role }}</h4>
+      {% if o.company %}<p class="jw-company">{{ o.company }}</p>{% endif %}
+    </div>
+  </header>
+
+  <div class="jw-chips">
+    {% if o.verdict %}<span class="jw-chip verdict {{ o.verdict.kind }}">{{ o.verdict.label }}</span>{% endif %}
+    {% if o.best %}<span class="jw-chip verdict go">Meilleur fit du jour</span>{% endif %}
+    {% if o.volet %}<span class="jw-chip fam fam-{{ o.volet.code }}">{{ o.volet.label }}</span>
+    {% elif o.family %}<span class="jw-chip fam fam-{{ o.family.letter|lower }}">{{ o.family.letter }} · {{ o.family.label }}</span>{% endif %}
+    {% if o.published %}
+    <span class="jw-chip {{ o.age_kind }}" title="Publiée le {{ o.published.strftime('%d/%m/%Y') }}">
+      {{ o.published.strftime('%d/%m') }} · {{ o.age_label }}</span>
+    {% endif %}
+  </div>
+
+  {% if o.facts %}
+  <dl class="jw-facts">
+    {% for label, value in o.facts %}
+    <div><dt>{{ label }}</dt><dd>{{ value|safe }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+
+  {% if o.grid %}
+  <ul class="jw-grid" aria-label="Grille d'évaluation">
+    {% for c in o.grid %}
+    <li class="lvl-{{ c.level }}">
+      <span class="lbl"><b>{{ c.name }}</b> {{ c.word }}</span>
+      <span class="meter" aria-hidden="true"><i></i><i></i><i></i></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% for x in o.other_sections if not x.label %}
+  <div class="md jw-text">{{ x.html|safe }}</div>
+  {% endfor %}
+  {% if o.sections.fit %}
+  <div class="jw-text"><span class="jw-label">Fit</span><div class="md">{{ o.fit_html|safe }}</div></div>
+  {% endif %}
+  {% if o.sections.angle %}
+  <div class="jw-callout angle"><span class="jw-label">L'angle</span><div class="md">{{ o.angle_html|safe }}</div></div>
+  {% endif %}
+  {% if o.sections.question %}
+  <div class="jw-callout question"><span class="jw-label">La question à poser</span><div class="md">{{ o.question_html|safe }}</div></div>
+  {% endif %}
+  {% if o.sections.research %}
+  <details class="jw-more"><summary>Ce que la veille a trouvé sur eux</summary>
+    <div class="md">{{ o.research_html|safe }}</div></details>
+  {% endif %}
+  {% for x in o.other_sections if x.label %}
+  <details class="jw-more"><summary>{{ x.label }}</summary>
+    <div class="md">{{ x.html|safe }}</div></details>
+  {% endfor %}
+  {% if o.links_note %}
+  <details class="jw-more"><summary>Vérifier que l'offre est toujours active</summary>
+    <div class="md">{{ o.links_note_html|safe }}</div></details>
+  {% endif %}
+
+  <footer class="jw-actions">
+    {% for a in o.actions %}
+    <a class="btn small{{ ' btn-ghost' if a.kind != 'apply' }}" href="{{ a.url }}"
+       target="_blank" rel="noopener noreferrer">
+      {{- '✉️ Postuler' if a.kind == 'apply' else "🔗 Voir l'offre" }}
+      <span class="host">{{ a.host }}</span></a>
+    {% endfor %}
+    {% if lettres[o.ref] %}
+    <a class="btn small btn-ghost" href="{{ url_for('jobs.letter_edit', lettre_id=lettres[o.ref].id) }}">✍️ Reprendre la lettre</a>
+    {% else %}
+    <a class="btn small btn-ghost"
+       href="{{ url_for('jobs.letters', offre=o.ref) }}">✍️ Écrire la lettre</a>
+    {% endif %}
+  </footer>
+</article>
+{% endmacro %}
+
+{# Une mission de bénévolat ou de freelance. #}
+{% macro mission(m, freelance=false) %}
+<article class="jw-mission{{ ' free' if freelance }}">
+  {% if m.org %}<p class="jw-mission-org">{{ m.org }}</p>{% endif %}
+  <h4>{{ m.title }}</h4>
+  {% if m.org_about %}<p class="jw-mission-about">{{ m.org_about }}</p>{% endif %}
+  <div class="jw-chips">
+    {% if freelance %}<span class="jw-chip free">Freelance</span>{% endif %}
+    {% if m.volet %}<span class="jw-chip fam fam-{{ m.volet.code }}">{{ m.volet.label }}</span>{% endif %}
+    {% if m.theme %}<span class="jw-chip vol">{{ m.theme }}</span>{% endif %}
+    {% if m.place %}<span class="jw-chip">{{ '🏠' if m.remote else '📍' }} {{ m.place }}</span>{% endif %}
+  </div>
+  {% if m.facts %}
+  <dl class="jw-facts">
+    {% for label, value in m.facts %}
+    <div><dt>{{ label }}</dt><dd>{{ value|safe }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  {% for x in m.other_sections if not x.label %}
+  <div class="md jw-text">{{ x.html|safe }}</div>
+  {% endfor %}
+  {% if m.sections.why %}
+  <div class="jw-text"><span class="jw-label">Pourquoi toi</span><div class="md">{{ m.why_html|safe }}</div></div>
+  {% endif %}
+  {% if m.sections.caveat %}
+  <div class="jw-callout caveat"><span class="jw-label">La réserve</span><div class="md">{{ m.caveat_html|safe }}</div></div>
+  {% endif %}
+  {% for x in m.other_sections if x.label %}
+  <details class="jw-more"><summary>{{ x.label }}</summary>
+    <div class="md">{{ x.html|safe }}</div></details>
+  {% endfor %}
+  {% if m.url %}
+  <footer class="jw-actions">
+    <a class="btn small {{ 'free' if freelance else 'vol' }}" href="{{ m.url }}" target="_blank" rel="noopener noreferrer">
+      Voir la mission <span class="host">{{ m.host }}</span></a>
+  </footer>
+  {% endif %}
+</article>
+{% endmacro %}
+
 {% block content %}
 <div class="page-head">
   <h2>💼 Veille emploi</h2>
@@ -39,6 +163,51 @@ la tâche tourne chaque matin à 9h.</p>
 </div>
 {% endif %}
 
+<nav class="jw-tabs" aria-label="Volets de la recherche">
+  {% for t in onglets %}
+  <a href="{{ url_for('jobs.daily_jobs', vue=t.code) if t.code != 'jour' else url_for('jobs.daily_jobs') }}"
+     class="{{ 'fam-' ~ t.code if t.code in ('ppo', 'po', 'ia') }}{{ ' eng' if t.code == 'engagements' }}{{ ' active' if t.code == vue }}"
+     {% if t.code == vue %}aria-current="page"{% endif %}>
+    {{ t.label }}{% if t.n is not none %} <span class="n tnum">{{ t.n }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+<script>
+  // Sur téléphone, l'onglet choisi peut tomber hors de l'écran : on le ramène.
+  document.querySelector('.jw-tabs a.active')
+    ?.scrollIntoView({inline: 'center', block: 'nearest'});
+</script>
+
+{% if vue != 'jour' %}
+<section class="jw-volet">
+  {% if vue == 'ppo' %}
+  <p class="sub">Proxy Product Owner et assistance à maîtrise d'ouvrage, en cabinet
+    de conseil ou dans un grand groupe.</p>
+  {% elif vue == 'po' %}
+  <p class="sub">Product Owner dans une entreprise plus petite, où l'on cadre et
+    où l'on construit ses preuves de concept.</p>
+  {% elif vue == 'ia' %}
+  <p class="sub">Builder IA : construire avec l'IA et transmettre ses pratiques à l'équipe.</p>
+  {% else %}
+  <p class="sub">Pas un CDI : du bénévolat pour gagner de l'expérience, des missions
+    freelance de PO ou de PPO. La veille les cherche une fois par semaine.</p>
+  {% endif %}
+
+  {% for j in jours %}
+  <h3 class="jw-volet-day"><a href="{{ url_for('jobs.daily_jobs', jour=j.rapport.dirname) }}">{{ j.rapport.date_fr }}</a></h3>
+  {% if vue == 'engagements' %}
+  <div class="jw-vol-grid">
+    {% for m in j.liste %}{{ mission(m, freelance=(m in j.rapport.freelance)) }}{% endfor %}
+  </div>
+  {% else %}
+  {% for o in j.liste %}{{ offre(o, loop.index, lettres) }}{% endfor %}
+  {% endif %}
+  {% else %}
+  <p class="jw-empty">Rien dans cet onglet sur les quatorze derniers jours.
+    {% if vue == 'ppo' %}Le volet est nouveau : la veille le cherche depuis le 10 décembre 2026.{% endif %}</p>
+  {% endfor %}
+</section>
+{% else %}
+
 <nav class="jw-days" aria-label="Comptes rendus des derniers jours">
   {% for r in reports %}
   <a href="{{ url_for('jobs.daily_jobs', jour=r.dirname) }}"
@@ -66,6 +235,10 @@ la tâche tourne chaque matin à 9h.</p>
       <span class="jw-count"><strong>{{ sel.rejected_count }}</strong>
         écartée{{ 's' if sel.rejected_count > 1 }}</span>
       {% endif %}
+      {% if sel.freelance %}
+      <a class="jw-count free" href="#freelance"><strong>{{ sel.freelance|length }}</strong>
+        mission{{ 's' if sel.freelance|length > 1 }} freelance</a>
+      {% endif %}
       {% if sel.missions %}
       <a class="jw-count vol" href="#benevolat"><strong>{{ sel.missions|length }}</strong>
         mission{{ 's' if sel.missions|length > 1 }} de bénévolat</a>
@@ -85,10 +258,10 @@ la tâche tourne chaque matin à 9h.</p>
     <span class="jw-label">En bref</span>
     {% if sel.conclusion_html %}<div class="md">{{ sel.conclusion_html|safe }}</div>{% endif %}
     {% if sel.split_rows %}
-    <span class="jw-label jw-split-label">Retenues / vues, par famille</span>
-    <ul class="jw-split" aria-label="Offres retenues sur offres vues, par famille">
+    <span class="jw-label jw-split-label">Retenues / vues, par {{ 'volet' if sel.split_rows and sel.split_rows[0].cls in ('ppo', 'po', 'ia') else 'famille' }}</span>
+    <ul class="jw-split" aria-label="Offres retenues sur offres vues">
       {% for f in sel.split_rows %}
-      <li class="fam-{{ f.letter|lower }}{{ ' none' if not f.seen }}"
+      <li class="fam-{{ f.cls }}{{ ' none' if not f.seen }}"
           title="{{ f.label }} : {{ f.kept }} retenue{{ 's' if f.kept > 1 }} sur {{ f.seen }} vue{{ 's' if f.seen > 1 }}">
         <b>{{ f.letter }}</b> {{ f.label }} <span class="tnum">{{ f.kept }}/{{ f.seen }}</span>
       </li>
@@ -134,85 +307,7 @@ la tâche tourne chaque matin à 9h.</p>
   {% endif %}
 
   {% for o in sel.offers %}
-  <article class="jw-offer {{ o.verdict.kind if o.verdict }}" id="offre-{{ o.rank or loop.index }}">
-    <header class="jw-offer-head">
-      <span class="jw-rank">{{ o.rank or loop.index }}</span>
-      <div class="jw-titles">
-        <h4>{{ o.role }}</h4>
-        {% if o.company %}<p class="jw-company">{{ o.company }}</p>{% endif %}
-      </div>
-    </header>
-
-    <div class="jw-chips">
-      {% if o.verdict %}<span class="jw-chip verdict {{ o.verdict.kind }}">{{ o.verdict.label }}</span>{% endif %}
-      {% if o.best %}<span class="jw-chip verdict go">Meilleur fit du jour</span>{% endif %}
-      {% if o.family %}<span class="jw-chip fam fam-{{ o.family.letter|lower }}">{{ o.family.letter }} · {{ o.family.label }}</span>{% endif %}
-      {% if o.published %}
-      <span class="jw-chip {{ o.age_kind }}" title="Publiée le {{ o.published.strftime('%d/%m/%Y') }}">
-        {{ o.published.strftime('%d/%m') }} · {{ o.age_label }}</span>
-      {% endif %}
-    </div>
-
-    {% if o.facts %}
-    <dl class="jw-facts">
-      {% for label, value in o.facts %}
-      <div><dt>{{ label }}</dt><dd>{{ value|safe }}</dd></div>
-      {% endfor %}
-    </dl>
-    {% endif %}
-
-    {% if o.grid %}
-    <ul class="jw-grid" aria-label="Grille d'évaluation">
-      {% for c in o.grid %}
-      <li class="lvl-{{ c.level }}">
-        <span class="lbl"><b>{{ c.name }}</b> {{ c.word }}</span>
-        <span class="meter" aria-hidden="true"><i></i><i></i><i></i></span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-
-    {% for x in o.other_sections if not x.label %}
-    <div class="md jw-text">{{ x.html|safe }}</div>
-    {% endfor %}
-    {% if o.sections.fit %}
-    <div class="jw-text"><span class="jw-label">Fit</span><div class="md">{{ o.fit_html|safe }}</div></div>
-    {% endif %}
-    {% if o.sections.angle %}
-    <div class="jw-callout angle"><span class="jw-label">L'angle</span><div class="md">{{ o.angle_html|safe }}</div></div>
-    {% endif %}
-    {% if o.sections.question %}
-    <div class="jw-callout question"><span class="jw-label">La question à poser</span><div class="md">{{ o.question_html|safe }}</div></div>
-    {% endif %}
-    {% if o.sections.research %}
-    <details class="jw-more"><summary>Ce que la veille a trouvé sur eux</summary>
-      <div class="md">{{ o.research_html|safe }}</div></details>
-    {% endif %}
-    {% for x in o.other_sections if x.label %}
-    <details class="jw-more"><summary>{{ x.label }}</summary>
-      <div class="md">{{ x.html|safe }}</div></details>
-    {% endfor %}
-    {% if o.links_note %}
-    <details class="jw-more"><summary>Vérifier que l'offre est toujours active</summary>
-      <div class="md">{{ o.links_note_html|safe }}</div></details>
-    {% endif %}
-
-    <footer class="jw-actions">
-      {% for a in o.actions %}
-      <a class="btn small{{ ' btn-ghost' if a.kind != 'apply' }}" href="{{ a.url }}"
-         target="_blank" rel="noopener noreferrer">
-        {{- '✉️ Postuler' if a.kind == 'apply' else "🔗 Voir l'offre" }}
-        <span class="host">{{ a.host }}</span></a>
-      {% endfor %}
-      {% set ref = sel.dirname ~ '#' ~ (o.rank or loop.index) %}
-      {% if lettres[ref] %}
-      <a class="btn small btn-ghost" href="{{ url_for('jobs.letter_edit', lettre_id=lettres[ref].id) }}">✍️ Reprendre la lettre</a>
-      {% else %}
-      <a class="btn small btn-ghost"
-         href="{{ url_for('jobs.letters', offre=ref) }}">✍️ Écrire la lettre</a>
-      {% endif %}
-    </footer>
-  </article>
+  {{ offre(o, loop.index, lettres) }}
   {% else %}
   <p class="jw-empty">Aucune offre retenue ce jour-là. Zéro est une réponse
     acceptable : la veille préfère ne rien proposer que proposer à côté.</p>
@@ -228,43 +323,22 @@ la tâche tourne chaque matin à 9h.</p>
       </div>
     </header>
     <div class="jw-vol-grid">
-      {% for m in sel.missions %}
-      <article class="jw-mission">
-        {% if m.org %}<p class="jw-mission-org">{{ m.org }}</p>{% endif %}
-        <h4>{{ m.title }}</h4>
-        {% if m.org_about %}<p class="jw-mission-about">{{ m.org_about }}</p>{% endif %}
-        <div class="jw-chips">
-          {% if m.theme %}<span class="jw-chip vol">{{ m.theme }}</span>{% endif %}
-          {% if m.place %}<span class="jw-chip">{{ '🏠' if m.remote else '📍' }} {{ m.place }}</span>{% endif %}
-        </div>
-        {% if m.facts %}
-        <dl class="jw-facts">
-          {% for label, value in m.facts %}
-          <div><dt>{{ label }}</dt><dd>{{ value|safe }}</dd></div>
-          {% endfor %}
-        </dl>
-        {% endif %}
-        {% for x in m.other_sections if not x.label %}
-        <div class="md jw-text">{{ x.html|safe }}</div>
-        {% endfor %}
-        {% if m.sections.why %}
-        <div class="jw-text"><span class="jw-label">Pourquoi toi</span><div class="md">{{ m.why_html|safe }}</div></div>
-        {% endif %}
-        {% if m.sections.caveat %}
-        <div class="jw-callout caveat"><span class="jw-label">La réserve</span><div class="md">{{ m.caveat_html|safe }}</div></div>
-        {% endif %}
-        {% for x in m.other_sections if x.label %}
-        <details class="jw-more"><summary>{{ x.label }}</summary>
-          <div class="md">{{ x.html|safe }}</div></details>
-        {% endfor %}
-        {% if m.url %}
-        <footer class="jw-actions">
-          <a class="btn small vol" href="{{ m.url }}" target="_blank" rel="noopener noreferrer">
-            Voir la mission <span class="host">{{ m.host }}</span></a>
-        </footer>
-        {% endif %}
-      </article>
-      {% endfor %}
+      {% for m in sel.missions %}{{ mission(m) }}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if sel.freelance %}
+  <section class="jw-volunteer free" id="freelance" aria-label="Missions freelance">
+    <header class="jw-vol-head">
+      <span class="jw-vol-ico" aria-hidden="true">🧭</span>
+      <div>
+        <h3>Freelance</h3>
+        <p>Des missions de PO ou de PPO, à côté de la recherche d'un CDI.</p>
+      </div>
+    </header>
+    <div class="jw-vol-grid">
+      {% for m in sel.freelance %}{{ mission(m, freelance=true) }}{% endfor %}
     </div>
   </section>
   {% endif %}
@@ -312,14 +386,15 @@ la tâche tourne chaque matin à 9h.</p>
       <div class="md">{{ sel.raw_html|safe }}</div></details>
   </div>
 </section>
+{% endif %}
 
 {% if families %}
 <section class="jw-families">
-  <h3 class="section-title">Familles sur {{ families.days }} jour{{ 's' if families.days > 1 }} de veille</h3>
+  <h3 class="section-title">{{ 'Volets' if families.by_volet else 'Familles' }} sur {{ families.days }} jour{{ 's' if families.days > 1 }} de veille</h3>
   <ul class="jw-fam-rows">
     {% for f in families.rows %}
-    <li class="fam-{{ f.letter|lower }}">
-      <span class="name"><b>{{ f.letter }}</b> {{ f.label }}</span>
+    <li class="fam-{{ f.cls }}">
+      <span class="name">{% if not families.by_volet %}<b>{{ f.letter }}</b> {% endif %}{{ f.label }}</span>
       <span class="track" aria-hidden="true">
         <i class="seen" style="width: {{ f.seen_pct }}%"></i>
         <i class="kept" style="width: {{ f.kept_pct }}%"></i></span>
@@ -327,8 +402,8 @@ la tâche tourne chaque matin à 9h.</p>
     </li>
     {% endfor %}
   </ul>
-  <p class="muted jw-fam-note">Offres retenues sur offres vues. Une famille qui
-    ne produit rien en deux semaines peut être retirée des réglages de la tâche.</p>
+  <p class="muted jw-fam-note">Offres retenues sur offres vues. {{ 'Un volet qui' if families.by_volet else 'Une famille qui' }}
+    ne produit rien en deux semaines peut {{ 'être retiré' if families.by_volet else 'être retirée' }} des réglages de la tâche.</p>
 </section>
 {% endif %}
 

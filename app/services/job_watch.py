@@ -33,6 +33,15 @@ FAMILIES = {
     "E": "Relations développeurs",
     "F": "Builder IA",
 }
+# Les trois volets de la recherche, depuis le 10 décembre 2026 : ils
+# remplacent les familles. Les anciens comptes rendus restent lisibles :
+# A y devient le volet PO, F le volet Builder IA ; B à E n'ont pas de volet.
+VOLETS = {
+    "ppo": "PPO / AMOA",
+    "po": "PO",
+    "ia": "Builder IA",
+}
+_LEGACY_VOLETS = {"A": "po", "F": "ia"}
 CRITERIA = ["métier", "environnement", "apprentissage", "sens", "faisabilité"]
 _LEVELS = {"fort": 3, "forte": 3, "moyen": 2, "moyenne": 2, "faible": 1}
 
@@ -55,6 +64,7 @@ _SPLIT_RE = re.compile(r"«?\s*Vues\s*:\s*([^.»\n]*)\.?\s*"
 _DATE_RE = re.compile(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b")
 
 _FIELDS = {
+    "volet": "volet",
     "famille": "family", "verdict": "verdict", "grille": "grid",
     "publiee le": "published", "publiee": "published",
     "publication": "published", "date de publication": "published",
@@ -84,6 +94,16 @@ _VOL_FIELDS = {
 _VOL_RUBRICS = {
     "pourquoi toi": "why", "la reserve": "caveat",
     "lien": "links", "s'inscrire": "links",
+}
+
+
+# Missions freelance : comme le bénévolat, avec un client et un tarif.
+_FREE_FIELDS = {
+    "client": "org", "entreprise": "org", "intermediaire": "via",
+    "plateforme": "via", "volet": "volet", "tjm": "rate", "tarif": "rate",
+    "duree": "duration", "demarrage": "start", "debut": "start",
+    "lieu": "place", "format": "place", "experience demandee": "experience",
+    "experience": "experience",
 }
 
 
@@ -308,6 +328,65 @@ def _parse_mission(block):
     }
 
 
+def _volet(raw, family=None):
+    """Le volet d'une offre : lu dans « Volet », sinon déduit de la famille.
+
+    « PPO / AMOA », « PO » ou « Builder IA », tels que la veille les écrit ;
+    l'ordre des tests compte, « ppo » contient « po ».
+    """
+    k = _key(raw or "")
+    code = None
+    if k:
+        if "ppo" in k or "amoa" in k or "proxy" in k:
+            code = "ppo"
+        elif "builder" in k or re.match(r"ia\b", k):
+            code = "ia"
+        elif re.match(r"po\b", k) or "product owner" in k:
+            code = "po"
+    elif family:
+        code = _LEGACY_VOLETS.get(family["letter"])
+    return {"code": code, "label": VOLETS[code]} if code else None
+
+
+def _parse_freelance(block):
+    """Une mission de la section « Missions freelance »."""
+    lines = block.strip().splitlines()
+    if not lines:
+        return None
+    head = lines[0].strip()
+    rank = _RANK_RE.match(head)
+    title = _RANK_RE.sub("", head).strip()
+    body = "\n".join(lines[1:]).strip()
+    fields, other_fields, rubrics, intro = _read_block(lines[1:], _FREE_FIELDS)
+    sections, other_sections = _sections(rubrics, intro, _VOL_RUBRICS)
+    org = fields.get("org", "")
+    for sep in (", ", " - "):
+        if org and title.endswith(sep + org):
+            title = title[:-len(sep + org)].strip()
+            break
+    urls = _LINK_RE.findall(sections.get("links") or body)
+    url = urls[0].rstrip(".,;:!?*»\"'") if urls else ""
+    place = fields.get("place", "")
+    return {
+        "title": title,
+        "rank": int(rank.group(1)) if rank else None,
+        "org": org,
+        "via": fields.get("via", ""),
+        "volet": _volet(fields.get("volet")),
+        "rate": fields.get("rate", ""),
+        "duration": fields.get("duration", ""),
+        "start": fields.get("start", ""),
+        "experience": fields.get("experience", ""),
+        "place": place,
+        "remote": "distance" in _key(place) or "remote" in _key(place),
+        "other_fields": other_fields,
+        "sections": sections,
+        "other_sections": other_sections,
+        "url": url,
+        "host": _host(url) if url else "",
+    }
+
+
 def _parse_offer(block, ref, today):
     lines = block.strip().splitlines()
     if not lines:
@@ -337,6 +416,7 @@ def _parse_offer(block, ref, today):
     m = re.match(r"\s*([A-F])\b", fields.get("family", ""))
     if m:
         family = {"letter": m.group(1), "label": FAMILIES[m.group(1)]}
+    volet = _volet(fields.get("volet"), family)
 
     verdict = None
     if fields.get("verdict"):
@@ -364,6 +444,7 @@ def _parse_offer(block, ref, today):
         "company": company,
         "best": best,
         "family": family,
+        "volet": volet,
         "verdict": verdict,
         "grid": grid,
         "published": published,
@@ -415,7 +496,9 @@ def _conclusion(text):
     m = _SPLIT_RE.search(text)
     if m:
         def counts(s):
-            return {k: int(v) for k, v in re.findall(r"\b([A-F])\s*:?\s*(\d+)", s)}
+            # « PPO 4, PO 6, IA 3 » depuis le 10/12/2026, « A 12, F 5 » avant.
+            return {k: int(v) for k, v in
+                    re.findall(r"\b(PPO|PO|IA|[A-F])\s*:?\s*(\d+)", s)}
         split = {"seen": counts(m.group(1)), "kept": counts(m.group(2))}
         text = text[:m.start()] + text[m.end():]
     text = re.sub(r"«?\s*Les lettres de motivation se demandent à la carte\.?\s*»?",
@@ -429,7 +512,8 @@ def parse_report(text, day, dirname):
     parts = _H2_SPLIT_RE.split(text)
     preamble, pairs = parts[0], list(zip(parts[1::2], parts[2::2]))
 
-    offers, missions, rejected, extras, conclusion = [], [], [], [], ""
+    offers, missions, freelance, rejected, extras = [], [], [], [], []
+    conclusion = ""
     for title, body in pairs:
         key = _key(title)
         if key.startswith("offres retenues"):
@@ -444,6 +528,11 @@ def parse_report(text, day, dirname):
                 mission = _parse_mission(block)
                 if mission:
                     missions.append(mission)
+        elif "freelance" in key:
+            for block in re.split(r"^###\s+", body, flags=re.M)[1:]:
+                mission = _parse_freelance(block)
+                if mission:
+                    freelance.append(mission)
         elif key == "conclusion":
             conclusion = body.strip()
         elif "ecart" in key:
@@ -464,6 +553,7 @@ def parse_report(text, day, dirname):
         "is_today": day == today if day else False,
         "offers": offers,
         "missions": missions,
+        "freelance": freelance,
         "sources": sources,
         "alerts": alerts,
         "notes": notes,
@@ -591,29 +681,45 @@ def freshness(reports, now=None):
     return {"kind": "warn", "gap": gap, "last": reports[0]}
 
 
-def family_totals(reports):
-    """Vues et retenues par famille, cumulées sur les comptes rendus donnés.
+def split_rows(split):
+    """Les lignes « retenues / vues » d'une répartition, par volet ou famille.
 
-    Seuls les comptes rendus au format du 5 octobre 2026 portent cette
-    répartition : None tant qu'aucun ne l'a.
+    Un compte rendu d'avant le 10/12/2026 compte par famille (A à F) ; un
+    compte rendu récent, par volet. On montre ce qu'il dit, sans convertir.
     """
-    seen, kept, days = {}, {}, 0
-    for r in reports:
-        if not r["split"]:
-            continue
-        days += 1
-        for k, v in r["split"]["seen"].items():
-            seen[k] = seen.get(k, 0) + v
-        for k, v in r["split"]["kept"].items():
-            kept[k] = kept.get(k, 0) + v
-    if not days:
+    if not split:
+        return []
+    seen, kept = split["seen"], split["kept"]
+    if any(k in seen or k in kept for k in ("PPO", "PO", "IA")):
+        rows = [(code.upper(), code, label) for code, label in VOLETS.items()]
+    else:
+        rows = [(k, k.lower(), label) for k, label in FAMILIES.items()]
+    return [{"letter": key, "cls": cls, "label": label,
+             "seen": seen.get(key, 0), "kept": kept.get(key, 0)}
+            for key, cls, label in rows]
+
+
+def family_totals(reports):
+    """Vues et retenues par volet, cumulées sur les comptes rendus donnés.
+
+    Les comptes rendus par volet passent seuls dès qu'il y en a un : mêler
+    volets et anciennes familles ne dirait rien. Sans eux, les familles.
+    None tant qu'aucun compte rendu ne porte de répartition.
+    """
+    split = [r["split"] for r in reports if r["split"]]
+    by_volet = [sp for sp in split if split_rows(sp)
+                and split_rows(sp)[0]["cls"] in VOLETS]
+    split = by_volet or split
+    if not split:
         return None
-    top = max(seen.values(), default=0) or 1
-    return {
-        "days": days,
-        "rows": [{"letter": k, "label": label, "seen": seen.get(k, 0),
-                  "kept": kept.get(k, 0),
-                  "seen_pct": round(100 * seen.get(k, 0) / top),
-                  "kept_pct": round(100 * kept.get(k, 0) / top)}
-                 for k, label in FAMILIES.items()],
-    }
+    total = {"seen": {}, "kept": {}}
+    for sp in split:
+        for side in ("seen", "kept"):
+            for k, v in sp[side].items():
+                total[side][k] = total[side].get(k, 0) + v
+    rows = split_rows(total)
+    top = max((r["seen"] for r in rows), default=0) or 1
+    for r in rows:
+        r["seen_pct"] = round(100 * r["seen"] / top)
+        r["kept_pct"] = round(100 * r["kept"] / top)
+    return {"days": len(split), "by_volet": bool(by_volet), "rows": rows}
