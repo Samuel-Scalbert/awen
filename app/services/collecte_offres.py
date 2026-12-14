@@ -30,6 +30,8 @@ import hashlib
 import html
 import imaplib
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
@@ -52,6 +54,14 @@ LIENS_PAR_MAIL = 40       # au-delà, le reste du mail n'est que bas de page
 FRAICHEUR_MAX = 30        # jours ; au-delà, l'offre est écartée sans Claude
 LECTEURS = 4              # pages lues en parallèle
 TIMEOUT = 15
+
+# Les sites qui bloquent un robot trop pressé (Welcome to the Jungle : après
+# une vingtaine de pages lues d'affilée, sa protection CloudFront ne répond
+# plus qu'un « 202 challenge » vide, vu le 14/12/2026). Leurs pages se lisent
+# une à une, à ECART secondes d'intervalle ; au premier blocage, le site n'est
+# plus sollicité jusqu'au passage suivant.
+LENTS = ("welcometothejungle.com", "apec.fr", "indeed.com", "hellowork.com")
+ECART = 2.0
 
 # --------------------------------------------------------------------------
 # Les liens
@@ -177,9 +187,39 @@ def candidats(liens, limite=LIENS_PAR_MAIL):
 # Les pages
 
 
+class Bloque(requests.RequestException):
+    """Le site a reconnu un robot et ne sert plus ses pages."""
+
+
+_verrou_lents = threading.Lock()
+_derniere = {}                  # site lent -> heure de la dernière demande
+_bloques = set()                # sites lents qui ont bloqué pendant ce passage
+
+
+def _site_lent(url):
+    hote = urlparse(url).netloc.lower()
+    return next((d for d in LENTS if hote == d or hote.endswith("." + d)), None)
+
+
 def _get(url):
-    return requests.get(url, timeout=TIMEOUT, allow_redirects=True, headers={
+    lent = _site_lent(url)
+    if lent:
+        # Le verrou est tenu pendant l'attente : les lecteurs d'un site lent
+        # passent ainsi un par un.
+        with _verrou_lents:
+            if lent in _bloques:
+                raise Bloque(lent)
+            attente = _derniere.get(lent, 0) + ECART - time.monotonic()
+            if attente > 0:
+                time.sleep(attente)
+            _derniere[lent] = time.monotonic()
+    r = requests.get(url, timeout=TIMEOUT, allow_redirects=True, headers={
         "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"})
+    if r.headers.get("x-amzn-waf-action") or (r.status_code == 202 and not r.text):
+        if lent:
+            _bloques.add(lent)
+        raise Bloque(lent or urlparse(url).netloc)
+    return r
 
 
 _REFRESH = re.compile(r"http-equiv=[\"']?refresh[\"']?[^>]*content=[\"'][^\"']*?url=([^\"'>]+)", re.I)
@@ -193,6 +233,11 @@ def resoudre(url):
     for _ in range(2):                      # une redirection par balise meta au plus
         try:
             r = _get(url)
+        except Bloque:
+            # Le lien d'une annonce connue se garde : elle sera jugée sur son
+            # intitulé.
+            canon = canonique(url)
+            return (canon, None) if canon else (None, None)
         except requests.RequestException:
             return None, None
         canon = canonique(r.url)
@@ -527,6 +572,7 @@ def collecter(avec_mails=True):
     tri. Renvoie {"mails", "nouvelles", "problemes"}."""
     log = current_app.logger
     problemes, pages = [], {}
+    _bloques.clear()
     a_creer = []                                # (candidat, source, origine)
 
     nb_mails = 0
@@ -586,6 +632,12 @@ def collecter(avec_mails=True):
     urls = [o.url for o in a_lire]
     with ThreadPoolExecutor(LECTEURS) as ex:
         lus = list(ex.map(lambda u: _lire_sans_planter(u, pages.get(u)), urls))
+    for site in sorted(_bloques):
+        n = sum(1 for u, d in zip(urls, lus)
+                if "erreur" in d and _site_lent(u) == site)
+        problemes.append(
+            "{} a bloqué la lecture (protection anti-robots) : {} annonce(s) "
+            "jugée(s) sur leur seul intitulé.".format(site, n))
     registre = _registre()
     for o, d in zip(a_lire, lus):
         if "erreur" in d:

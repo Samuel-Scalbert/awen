@@ -252,6 +252,40 @@ class TestLiens(unittest.TestCase):
             self.assertEqual(collecte_offres.premier_tri(bon, auj), "", bon.intitule)
 
 
+class TestSitesLents(unittest.TestCase):
+    def setUp(self):
+        collecte_offres._bloques.clear()
+        collecte_offres._derniere.clear()
+
+    def test_blocage_wttj_arrete_les_demandes(self):
+        # 14/12/2026 : après une vingtaine de pages, WTTJ ne sert plus qu'un
+        # « 202 challenge » vide ; on cesse alors de le solliciter.
+        defi = Reponse("https://www.welcometothejungle.com/x", "", 202)
+        defi.headers = {"x-amzn-waf-action": "challenge"}
+        url = "https://www.welcometothejungle.com/fr/companies/a/jobs/po_paris"
+        with mock.patch.object(collecte_offres, "ECART", 0), \
+                mock.patch.object(collecte_offres.requests, "get",
+                                  return_value=defi) as get:
+            with self.assertRaises(collecte_offres.Bloque):
+                collecte_offres._get(url)
+            with self.assertRaises(collecte_offres.Bloque):
+                collecte_offres._get(url)
+        self.assertEqual(get.call_count, 1)
+        # Un lien d'annonce connu se garde malgré le blocage.
+        self.assertEqual(collecte_offres.resoudre(url),
+                         (collecte_offres.canonique(url), None))
+
+    def test_site_lent_lu_avec_un_intervalle(self):
+        ok = Reponse("https://www.apec.fr/x", "<html>ok</html>")
+        ok.headers = {}
+        with mock.patch.object(collecte_offres, "ECART", 0.2), \
+                mock.patch.object(collecte_offres.requests, "get", return_value=ok):
+            debut = collecte_offres.time.monotonic()
+            for _ in range(3):
+                collecte_offres._get("https://www.apec.fr/candidat/offre/1")
+            self.assertGreaterEqual(collecte_offres.time.monotonic() - debut, 0.39)
+
+
 class TestCollecte(Base):
     def test_liste_wttj(self):
         cands, problemes = collecte_offres.releve_collectes()
