@@ -1,0 +1,154 @@
+{# La sélection de midi : les offres collectées (alertes mail, matchs Welcome
+   to the Jungle) et jugées par le skill job-matcher. Inclus par jobs.html.
+   Voir services/collecte_offres.py et services/job_matcher.py. #}
+{% macro carte(o, lettres) %}
+<article class="jw-offer {{ 'go' if o.verdict == 'postuler' else 'maybe' }}" id="collectee-{{ o.id }}">
+  <header class="jw-offer-head">
+    <span class="jw-rank tnum" title="Score du tri, sur 100">{{ o.score }}</span>
+    <div class="jw-titles">
+      <h4>{{ o.intitule or 'Offre sans intitulé' }}</h4>
+      {% if o.entreprise %}<p class="jw-company">{{ o.entreprise }}</p>{% endif %}
+    </div>
+  </header>
+
+  <div class="jw-chips">
+    {% if o.site %}<span class="jw-chip site site-{{ o.site.code }}">{{ o.site.label }}</span>{% endif %}
+    {% if o.avis == 'bonne' %}<span class="jw-chip verdict go">Rattrapée par toi</span>
+    {% elif o.verdict_label %}<span class="jw-chip verdict {{ 'go' if o.verdict == 'postuler' else 'maybe' }}">{{ o.verdict_label }}</span>{% endif %}
+    {% if o.volet in ('ppo', 'po', 'ia') %}<span class="jw-chip fam fam-{{ o.volet }}">{{ o.volet_label }}</span>
+    {% elif o.volet == 'freelance' %}<span class="jw-chip free">Freelance</span>{% endif %}
+    {% if o.publiee_le %}
+    <span class="jw-chip {{ o.age_kind }}" title="Publiée le {{ o.publiee_le.strftime('%d/%m/%Y') }}">
+      {{ o.publiee_le.strftime('%d/%m') }} · {{ o.age_label }}</span>
+    {% endif %}
+    <span class="jw-chip">{{ 'alerte mail' if o.source == 'mail' else 'matchs WTTJ' }}</span>
+  </div>
+
+  {% if o.facts %}
+  <dl class="jw-facts">
+    {% for label, value in o.facts %}
+    <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+
+  {% if o.grid %}
+  <ul class="jw-grid" aria-label="Grille d'évaluation">
+    {% for c in o.grid %}
+    <li class="lvl-{{ c.level }}">
+      <span class="lbl"><b>{{ c.name }}</b> {{ c.word }}</span>
+      <span class="meter" aria-hidden="true"><i></i><i></i><i></i></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if not o.lue %}
+  <div class="jw-alert info"><p>Awen n'a pas pu lire l'annonce : ce jugement
+    repose sur l'intitulé et le mail. Ouvre-la avant de décider.</p></div>
+  {% endif %}
+  {% if o.d.fit %}
+  <div class="jw-text"><span class="jw-label">Fit</span><div class="md"><p>{{ o.d.fit }}</p></div></div>
+  {% endif %}
+  {% if o.d.friction %}
+  <div class="jw-callout caveat"><span class="jw-label">La friction</span><div class="md"><p>{{ o.d.friction }}</p></div></div>
+  {% endif %}
+  {% if o.d.angle %}
+  <div class="jw-callout angle"><span class="jw-label">L'angle</span><div class="md"><p>{{ o.d.angle }}</p></div></div>
+  {% endif %}
+  {% if o.d.question %}
+  <div class="jw-callout question"><span class="jw-label">La question à poser</span><div class="md"><p>{{ o.d.question }}</p></div></div>
+  {% endif %}
+  {% if o.avis == 'bonne' and o.motif_affiche %}
+  <p class="muted jw-sel-motif">Le tri l'avait écartée : {{ o.motif_affiche }}</p>
+  {% endif %}
+
+  <footer class="jw-actions">
+    <a class="btn small btn-ghost" href="{{ o.url }}" target="_blank" rel="noopener noreferrer">
+      🔗 Voir l'offre <span class="host">{{ o.host }}</span></a>
+    {% if lettres[o.ref] %}
+    <a class="btn small btn-ghost" href="{{ url_for('jobs.letter_edit', lettre_id=lettres[o.ref].id) }}">✍️ Reprendre la lettre</a>
+    {% else %}
+    <a class="btn small btn-ghost" href="{{ url_for('jobs.letters', offre=o.ref) }}">✍️ Écrire la lettre</a>
+    {% endif %}
+    <details class="jw-avis">
+      <summary class="btn small btn-ghost">👎 Pas pour moi</summary>
+      <form method="post" action="{{ url_for('jobs.offre_avis', offre_id=o.id) }}">
+        <input type="hidden" name="avis" value="pas_pour_moi">
+        <input type="text" name="motif" maxlength="300"
+               placeholder="Pourquoi ? Le tri s'en souviendra (facultatif)">
+        <button type="submit" class="btn small">La retirer</button>
+      </form>
+    </details>
+  </footer>
+</article>
+{% endmacro %}
+
+<section class="jw-sel">
+  <div class="jw-sel-etat">
+    {% if tri_actif %}
+    <p><strong>Tri en cours…</strong> La page se recharge toute seule.</p>
+    <script>setTimeout(() => location.reload(), 20000);</script>
+    {% elif tri %}
+    <p>Dernier tri {{ 'à la demande' if tri.declencheur == 'bouton' else 'de midi' if tri.declencheur == 'midi' else '' }}
+      le {{ tri.debut.strftime('%d/%m à %Hh%M') }} :
+      {{ tri.nb_mails }} mail{{ 's' if tri.nb_mails > 1 }},
+      {{ tri.nb_nouvelles }} offre{{ 's' if tri.nb_nouvelles > 1 }} nouvelle{{ 's' if tri.nb_nouvelles > 1 }},
+      {{ tri.nb_jugees }} jugée{{ 's' if tri.nb_jugees > 1 }} par Claude,
+      <strong>{{ tri.nb_retenues }} retenue{{ 's' if tri.nb_retenues > 1 }}</strong>.</p>
+    {% else %}
+    <p>Pas encore de tri : le premier passe à midi, ou tout de suite avec le bouton.</p>
+    {% endif %}
+    {% if attente and not tri_actif %}
+    <p class="muted">{{ attente }} offre{{ 's' if attente > 1 }} en attente du prochain tri.</p>
+    {% endif %}
+    {% if not tri_actif %}
+    <form method="post" action="{{ url_for('jobs.tri_lancer') }}">
+      <button type="submit" class="btn small">Trier maintenant</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if tri and tri.message %}
+  <div class="jw-alert warn" role="status"><p>{{ tri.message }}</p></div>
+  {% endif %}
+  {% for p in problemes %}
+  <div class="jw-alert warn" role="status"><p>{{ p }}</p></div>
+  {% endfor %}
+  {% if not boite %}
+  <div class="jw-alert info"><p>La boîte mail des alertes n'est pas encore
+    reliée : seule la collecte Welcome to the Jungle alimente le tri. Renseigne
+    <code>OFFRES_IMAP_USER</code> et <code>OFFRES_IMAP_PASSWORD</code> dans le
+    <code>.env</code> du serveur.</p></div>
+  {% endif %}
+
+  {% for j in choix %}
+  <h3 class="jw-volet-day">{{ j.label }}</h3>
+  {% for o in j.offres %}{{ carte(o, lettres) }}{% endfor %}
+  {% else %}
+  <p class="jw-empty">Aucune offre retenue sur les sept derniers jours. Zéro
+    est une réponse acceptable : le tri préfère ne rien proposer que proposer
+    à côté.</p>
+  {% endfor %}
+
+  {% if ecartees %}
+  <details class="jw-section" id="ecartees-tri">
+    <summary>{{ ecartees|length }} offre{{ 's' if ecartees|length > 1 }}
+      écartée{{ 's' if ecartees|length > 1 }} depuis hier</summary>
+    <ul class="jw-rejected">
+      {% for o in ecartees %}
+      <li>
+        <span><a href="{{ o.url }}" target="_blank" rel="noopener noreferrer">{{ o.intitule or o.host }}</a>{% if o.entreprise %}, {{ o.entreprise }}{% endif %}
+          {% if o.site %}<span class="jw-chip site site-{{ o.site.code }}">{{ o.site.label }}</span>{% endif %}
+          <span class="muted">{{ o.motif_affiche or 'Écartée par Claude.' }}</span></span>
+        <form method="post" class="jw-inline" action="{{ url_for('jobs.offre_avis', offre_id=o.id) }}">
+          <input type="hidden" name="avis" value="bonne">
+          <button type="submit" class="btn-ghost small"
+                  title="La remettre dans la sélection ; le tri apprendra de son erreur">Elle était bonne</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>

@@ -16,6 +16,7 @@ Assistant personnel auto-hébergé pour reprendre la muscu, gérer le meal prep 
 - [Prérequis](#prérequis)
 - [Démarrage rapide](#démarrage-rapide)
 - [Configuration](#configuration)
+- [Tri des offres à midi](#tri-des-offres-à-midi)
 - [Lettres de motivation](#lettres-de-motivation)
 - [Levées de fonds et mails de prospection](#levées-de-fonds-et-mails-de-prospection)
 - [Rappel de séance dans Google Agenda](#rappel-de-séance-dans-google-agenda)
@@ -99,6 +100,71 @@ Variables définies dans `.env` (voir [.env.example](.env.example)) :
 | `RAPPEL_SEANCE_HEURE`        | Heure du rappel quand une séance commencée n'est pas terminée (`20:00`) |
 | `DEV_API_KEY`                | Clé des récaps de session Claude Code ; vide, les routes `/api/dev` sont fermées |
 | `DEV_RECAP_DIR`              | Où stocker les récaps (défaut : `data/dev-recaps`, dans le volume) |
+
+## Tri des offres à midi
+
+Depuis le 14/12/2026, plus aucune tâche ne parcourt les sites d'emploi pour
+juger les offres : elles arrivent à Awen, qui les juge à midi avec le skill
+`job-matcher`. Les bonnes remontent dans l'onglet **Sélection** de la page
+Jobs, avec leur grille, leur fit, leur angle et la question à poser.
+
+**Deux entrées.**
+
+- **Les alertes mail.** LinkedIn, APEC, HelloWork, France Travail, Les
+  Jeudis, Free-Work, Indeed… envoient leurs alertes à une boîte réservée à la
+  recherche. Awen la lit en IMAP (`app/services/collecte_offres.py`), en
+  lecture seule : il ne marque rien comme lu et ne déplace rien. Il garde
+  les liens qui mènent à une annonce, c'est-à-dire de forme connue ou dont la
+  page contient le bloc JSON-LD `JobPosting`. Les liens sont nettoyés de leurs
+  traceurs.
+- **La collecte Welcome to the Jungle.** Ce site n'envoie plus d'alertes.
+  Samuel lance depuis son PC une tâche Claude qui relève ses matchs dans sa
+  session Chrome et dépose la liste dans `Recherche de CDI/Offres
+  collectees/`. `sync-jobs.ps1` la pousse vers le serveur. Les consignes de
+  la tâche sont dans `_Instructions collecte WTTJ (lancement manuel).md`.
+
+**Le tri.**
+
+1. Chaque annonce est lue sur sa page, puis passe un premier tri sans
+   Claude. Il écarte les intitulés seniors, les stages et alternances, les
+   offres hors Île-de-France, celles de plus de 30 jours et celles déjà vues
+   (registre `Offres vues.csv`, ou même poste reçu par un autre lien).
+2. Les autres partent à Claude par lots de six (`app/services/job_matcher.py`),
+   par l'abonnement comme les lettres.
+3. Avec les consignes du skill, Claude reçoit, lus dans le dossier de
+   recherche :
+   - les critères (`_Criteres du matching.md`) ;
+   - la fiche profil ;
+   - le CV ;
+   - les compléments (`Fiche profil - tests et GitHub.md`).
+
+   Le dépôt est public : rien de personnel n'est dans le skill.
+4. Un lot qui échoue, par exemple sur une limite d'utilisation, laisse ses
+   offres « à juger » : le tri suivant les reprend.
+
+**Il apprend de ses erreurs.** « Pas pour moi » (avec une raison facultative)
+retire une offre retenue. « Elle était bonne » remet dans la sélection une
+offre écartée. Chaque avis contraire au verdict devient une leçon, relue au
+tri suivant, comme les offres rattrapées de l'ancienne veille.
+
+Une offre de la sélection se choisit dans le formulaire des lettres de
+motivation : sa référence est `collectee:<id>`.
+
+Côté serveur, une fois :
+
+```bash
+# dans ~/awen/.env : la boîte des alertes (Gmail : mot de passe d'application)
+OFFRES_IMAP_USER=...
+OFFRES_IMAP_PASSWORD=...
+# puis le timer de midi
+./scripts/install-tri-offres.sh
+```
+
+```bash
+docker exec awen flask --app run tri-offres                # comme à midi
+docker exec awen flask --app run tri-offres --sans-claude  # collecter seulement
+journalctl -u awen-tri-offres.service -n 30                # le dernier passage
+```
 
 ## Lettres de motivation
 

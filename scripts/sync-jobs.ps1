@@ -38,11 +38,17 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # Ce que lisent app/services/job_watch.py (les deux dossiers),
-# app/services/lettres.py (les quatre fichiers) et app/services/rattrapage.py
-# (le registre, pour retrouver le lien d'une offre ecartee).
+# app/services/lettres.py (les quatre fichiers), app/services/rattrapage.py
+# (le registre, pour retrouver le lien d'une offre ecartee) et, depuis le
+# 14/12/2026, le tri de midi : services/collecte_offres.py (les listes de la
+# collecte Welcome to the Jungle, et le registre pour les offres deja vues)
+# et services/job_matcher.py (les criteres et les complements du profil).
 $Wanted = @('Veille quotidienne', 'Lettres de motivation',
+            'Offres collectees',
             'Fiche profil - Samuel Scalbert.md',
+            'Fiche profil - tests et GitHub.md',
             '_CV ATS (source modifiable).html',
+            '_Criteres du matching.md',
             '_Instructions veille PO (tache quotidienne).md',
             'Suivi des candidatures.md',
             'Offres vues.csv')

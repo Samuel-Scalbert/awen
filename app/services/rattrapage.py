@@ -142,10 +142,11 @@ def _propre(texte):
 
 def _jobposting(page):
     """Le bloc JSON-LD JobPosting, celui que lit Google Jobs. {} sinon."""
-    for bloc in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>',
-                           page, flags=re.S):
+    # HelloWork écrit le « + » en entité HTML : « application/ld&#x2B;json ».
+    for bloc in re.findall(r'<script[^>]*application/ld(?:\+|&#x2[bB];|&#43;)json[^>]*>'
+                           r'(.*?)</script>', page, flags=re.S):
         try:
-            data = json.loads(bloc)
+            data = json.loads(bloc, strict=False)   # retours à la ligne bruts
         except ValueError:
             continue
         for x in data if isinstance(data, list) else data.get("@graph", [data]):

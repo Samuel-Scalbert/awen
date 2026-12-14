@@ -11,3 +11,4 @@ from .meal import Recipe  # noqa: E402,F401
 from .todo import Todo  # noqa: E402,F401
 from .lettre import CoverLetter, LetterLesson, OffreRattrapee  # noqa: E402,F401
 from .levee import CollecteLevees, Levee, MailProspection  # noqa: E402,F401
+from .offre import MailOffres, OffreCollectee, TriOffres  # noqa: E402,F401

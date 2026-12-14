@@ -58,6 +58,10 @@ def create_app(config_class=Config):
     # flask --app run coach-hebdo : le bilan du dimanche, lancé par le timer.
     from .services.coach_hebdo import commande as coach_hebdo
     app.cli.add_command(coach_hebdo)
+    # flask --app run tri-offres : le tri de midi, lancé par le timer
+    # (scripts/install-tri-offres.sh).
+    from .services.job_matcher import commande as tri_offres
+    app.cli.add_command(tri_offres)
 
     with app.app_context():
         db.create_all()

@@ -1900,6 +1900,31 @@ form.cancel { justify-content: flex-start; }
 .jw-rattrapees { margin-bottom: var(--s-4); }
 .jw-rattrapage-motif { margin: var(--s-3) 0 0; color: var(--muted-strong); font-size: .92rem; }
 
+/* La sélection de midi : les offres collectées, jugées par job-matcher */
+.jw-tabs a.sel { --fam: var(--accent); }
+.jw-sel-etat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin: 0 0 var(--s-4);
+  color: var(--muted-strong);
+  font-size: .92rem;
+}
+.jw-sel-etat p { margin: 0; }
+.jw-sel-etat form { margin: 0 0 0 auto; }
+.jw-sel-motif { margin: var(--s-3) 0 0; font-size: .92rem; }
+.jw-avis { display: inline-block; }
+.jw-avis > summary { list-style: none; cursor: pointer; }
+.jw-avis > summary::-webkit-details-marker { display: none; }
+.jw-avis > summary::before { content: none; display: none; }
+.jw-avis[open] { flex-basis: 100%; }
+.jw-avis form { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.jw-avis input[type=text] { flex: 1 1 14rem; min-width: 0; }
+#ecartees-tri { margin-top: var(--s-5); }
+#ecartees-tri .jw-chip { margin-left: var(--s-1); }
+#ecartees-tri .muted { display: block; font-size: .9rem; }
+
 /* Ce que produit chaque famille, cumulé sur les derniers comptes rendus */
 .jw-families { margin-top: var(--s-6); }
 .jw-fam-rows { display: grid; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }

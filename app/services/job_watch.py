@@ -246,6 +246,13 @@ def _site(actions):
     return {"code": code, "label": label}
 
 
+def site_de(url):
+    """La pastille du site d'une offre, d'après son seul lien."""
+    if not url:
+        return None
+    return _site([{"kind": "offer", "url": url, "host": _host(url)}])
+
+
 def _actions(links_text, body):
     """Liens typés : « offer » pour lire l'annonce, « apply » pour postuler.
 

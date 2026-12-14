@@ -74,6 +74,21 @@ class Config:
     # L'identifiant se lit dans Google Agenda (paramètres de l'agenda,
     # « Intégrer l'agenda ») ; la clé du compte de service est un fichier
     # JSON posé dans data/, ignoré par git. Vide : pas de rappel Google.
+    # Le tri de midi (services/job_matcher.py). Les alertes des sites
+    # d'emploi arrivent dans une boîte réservée à la recherche, lue en IMAP
+    # et en lecture seule. Pour Gmail : un mot de passe d'application
+    # (compte Google > Sécurité > Mots de passe des applications), jamais
+    # le mot de passe du compte. Vide : seule la collecte Welcome to the
+    # Jungle alimente le tri.
+    OFFRES_IMAP_HOST = os.getenv("OFFRES_IMAP_HOST", "imap.gmail.com")
+    OFFRES_IMAP_USER = os.getenv("OFFRES_IMAP_USER", "")
+    OFFRES_IMAP_PASSWORD = os.getenv("OFFRES_IMAP_PASSWORD", "")
+    OFFRES_IMAP_DOSSIER = os.getenv("OFFRES_IMAP_DOSSIER", "INBOX")
+    # Au plus tant d'offres jugées par passage (par lots de six) : le reste
+    # attend le suivant. La réflexion reste plafonnée par
+    # LETTRE_EFFORT_ABONNEMENT.
+    TRI_OFFRES_MAX = int(os.getenv("TRI_OFFRES_MAX", "60") or 60)
+    TRI_OFFRES_EFFORT = os.getenv("TRI_OFFRES_EFFORT", "medium")
     GOOGLE_CALENDAR_ID = os.getenv("GOOGLE_CALENDAR_ID", "")
     GOOGLE_SERVICE_ACCOUNT_FILE = os.getenv(
         "GOOGLE_SERVICE_ACCOUNT_FILE", str(BASE_DIR / "data" / "google-agenda.json"))

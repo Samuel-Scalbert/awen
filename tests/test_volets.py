@@ -199,8 +199,10 @@ class VoletsTest(unittest.TestCase):
     # --- pages --------------------------------------------------------------
 
     def test_onglets(self):
-        page = self.client.get("/jobs/").get_data(as_text=True)
-        for libelle in ("Par jour", "PPO / AMOA", "Builder IA",
+        # Depuis le 14/12/2026, la sélection de midi ouvre la page ; les
+        # comptes rendus de l'ancienne veille sont dans « Par jour ».
+        page = self.client.get("/jobs/?vue=jour").get_data(as_text=True)
+        for libelle in ("Sélection", "Par jour", "PPO / AMOA", "Builder IA",
                         "Bénévolat et freelance"):
             self.assertIn(libelle, page)
         self.assertIn("Missions freelance", page)

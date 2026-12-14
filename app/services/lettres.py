@@ -269,6 +269,28 @@ def offres_recentes(jours=10):
             "poste": o.intitule,
             "texte": rattrapage.texte_lettre(o),
         })
+    # Les offres de la sélection de midi (services/job_matcher.py).
+    from ..models import OffreCollectee
+    depuis = datetime.now() - timedelta(days=14)
+    retenues = (OffreCollectee.query
+                .filter(OffreCollectee.created_at >= depuis,
+                        db.or_(OffreCollectee.avis == "bonne",
+                               db.and_(OffreCollectee.verdict.in_(("postuler", "considerer")),
+                                       OffreCollectee.avis != "pas_pour_moi")))
+                .order_by(OffreCollectee.id.desc()).limit(40))
+    for o in retenues:
+        jour = o.jugee_le or o.avis_le or o.created_at
+        out.append({
+            "ref": "collectee:{}".format(o.id),
+            "label": "Tri du {:%d/%m} : {}{}".format(
+                jour, o.intitule or "offre", " ({})".format(o.entreprise) if o.entreprise else ""),
+            "entreprise": o.entreprise,
+            "poste": o.intitule,
+            "texte": o.texte if o.lue and o.texte else "\n".join(x for x in (
+                "Intitulé : " + o.intitule if o.intitule else "",
+                "Entreprise : " + o.entreprise if o.entreprise else "",
+                "Lien : " + o.url, o.indice) if x),
+        })
     for r in get_daily_reports(limit=jours) or []:
         for i, o in enumerate(r["offers"]):
             ref = "{}#{}".format(r["dirname"], o.get("rank") or i + 1)

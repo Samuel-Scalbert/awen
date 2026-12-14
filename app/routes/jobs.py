@@ -1,6 +1,7 @@
 import re
 from datetime import datetime
 from io import BytesIO
+from urllib.parse import urlparse
 
 import markdown as md
 from flask import (Blueprint, abort, flash, jsonify, redirect,
@@ -8,15 +9,17 @@ from flask import (Blueprint, abort, flash, jsonify, redirect,
                    url_for)
 
 from ..models import (CollecteLevees, CoverLetter, LetterLesson, Levee,
-                      MailProspection, OffreRattrapee, db)
+                      MailProspection, OffreCollectee, OffreRattrapee, db)
 from ..models.levee import STATUTS
+from ..models.offre import VERDICTS
+from ..services import collecte_offres, job_matcher
 from ..services import lettres as lettres_svc
 from ..services import levees as levees_svc
 from ..services import rattrapage
 from ..services.job_watch import (VOLETS, cap, family_totals, freshness,
                                   get_cover_letters, get_daily_reports,
                                   get_report, letters_dir, read_cover_letter,
-                                  split_rows)
+                                  site_de, split_rows)
 
 bp = Blueprint("jobs", __name__, url_prefix="/jobs")
 
@@ -297,18 +300,77 @@ def download_letter(filename):
 
 # Les onglets de la page : la veille jour par jour, un onglet par volet de
 # la recherche, et les engagements qui ne sont pas un CDI.
-ONGLETS = {"jour": "Par jour", **VOLETS, "engagements": "Bénévolat et freelance"}
+ONGLETS = {"selection": "Sélection", "jour": "Par jour", **VOLETS,
+           "engagements": "Bénévolat et freelance"}
 
 
-def _onglets(reports):
+def _onglets(reports, n_selection):
     """Chaque onglet et ce qu'il compte sur les jours chargés."""
     offres = [o for r in reports for o in r["offers"]]
     n = {code: sum(1 for o in offres if o["volet"] and o["volet"]["code"] == code)
          for code in VOLETS}
     n["engagements"] = sum(len(r["missions"]) + len(r["freelance"])
                            for r in reports)
+    n["selection"] = n_selection
     return [{"code": code, "label": label, "n": n.get(code)}
             for code, label in ONGLETS.items()]
+
+
+# --------------------------------------------------------------------------
+# La sélection de midi : les offres collectées, jugées par le skill job-matcher
+
+_NIVEAUX = {"fort": 3, "moyen": 2, "faible": 1}
+_GRILLE = (("metier", "Métier"), ("environnement", "Environnement"),
+           ("apprentissage", "Apprentissage"), ("sens", "Sens"),
+           ("faisabilite", "Faisabilité"))
+_VOLET_LABELS = {**VOLETS, "freelance": "Freelance"}
+
+
+def _publiee(o):
+    if not o.publiee_le:
+        return "", ""
+    n = max((datetime.now().date() - o.publiee_le).days, 0)
+    label = ("publiée aujourd'hui" if n == 0 else "publiée hier" if n == 1
+             else f"publiée il y a {n} j")
+    return label, "fresh" if n <= 1 else "old" if n >= 7 else ""
+
+
+def _typo(texte):
+    """Les espaces insécables de la typographie française, comme _render_md."""
+    t = re.sub(r"« ", "«\u00a0", texte or "")
+    return re.sub(r" ([»:;!?])", "\u00a0\\1", t)
+
+
+def _carte(o):
+    """Ce que le gabarit affiche d'une offre collectée."""
+    d = {k: _typo(v) if isinstance(v, str) else v for k, v in o.details.items()}
+    # Pas o.motif : la page ne réécrit jamais la base.
+    o.motif_affiche = _typo(o.motif)
+    o.ref = "collectee:{}".format(o.id)
+    o.site = site_de(o.url)
+    o.host = urlparse(o.url).netloc.replace("www.", "")
+    o.volet_label = _VOLET_LABELS.get(o.volet, "")
+    o.verdict_label = VERDICTS.get(o.verdict, "")
+    o.age_label, o.age_kind = _publiee(o)
+    o.grid = [{"name": label, "word": d["grille"][k], "level": _NIVEAUX[d["grille"][k]]}
+              for k, label in _GRILLE if d.get("grille", {}).get(k) in _NIVEAUX]
+    o.facts = [(label, v) for label, v in (
+        ("Expérience", d.get("experience")), ("Salaire", d.get("salaire")),
+        ("Lieu", o.lieu), ("Titre du CV", d.get("cv"))) if v]
+    o.d = d
+    return o
+
+
+def _selection():
+    jours = job_matcher.selection()
+    aujourd_hui = datetime.now().date()
+    for j in jours:
+        n = (aujourd_hui - j["jour"]).days
+        j["label"] = ("Aujourd'hui" if n == 0 else "Hier" if n == 1
+                      else j["jour"].strftime("%d/%m"))
+        for o in j["offres"]:
+            _carte(o)
+    return jours
 
 
 def _lettres(refs):
@@ -323,15 +385,28 @@ def _lettres(refs):
 @bp.route("/")
 def daily_jobs():
     reports = get_daily_reports(limit=14)
-    vue = request.args.get("vue", "jour")
-    vue = vue if vue in ONGLETS else "jour"
+    # Un lien vers un compte rendu précis (?jour=…) ouvre la vue par jour.
+    defaut = "jour" if request.args.get("jour") else "selection"
+    vue = request.args.get("vue", defaut)
+    vue = vue if vue in ONGLETS else defaut
     sel = banner = families = None
-    jours, onglets = [], []
+    jours = []
     lettres, rattrapees = {}, []
-    if reports:
+    choix = _selection()
+    onglets = _onglets(reports or [], sum(len(j["offres"]) for j in choix))
+    if reports and vue != "selection":
         banner = freshness(reports)
         families = family_totals(reports)
-        onglets = _onglets(reports)
+    if vue == "selection":
+        lettres = _lettres([o.ref for j in choix for o in j["offres"]])
+        tri = job_matcher.dernier_tri()
+        return render_template(
+            "jobs.html", reports=reports, vue=vue, onglets=onglets,
+            choix=choix, ecartees=[_carte(o) for o in job_matcher.ecartees()],
+            tri=tri, tri_actif=job_matcher.en_cours() is not None,
+            attente=job_matcher.en_attente(),
+            boite=collecte_offres.boite_reliee(), lettres=lettres,
+            problemes=[p for p in (tri.problemes or "").splitlines() if p] if tri else [])
     if reports and vue != "jour":
         # Un volet, ou les engagements, sur les quatorze derniers jours :
         # un jour n'en retient qu'une ou deux, on les veut ensemble.
@@ -372,6 +447,27 @@ def daily_jobs():
                            onglets=onglets, jours=jours,
                            banner=banner, families=families, lettres=lettres,
                            rattrapees=rattrapees)
+
+
+@bp.route("/tri", methods=["POST"])
+def tri_lancer():
+    """Le tri de midi, à la demande : collecte puis jugement par Claude."""
+    if job_matcher.lancer():
+        flash("Tri lancé : la collecte prend une ou deux minutes, le jugement "
+              "par Claude une à deux minutes par lot de six offres.")
+    else:
+        flash("Un tri tourne déjà.")
+    return redirect(url_for("jobs.daily_jobs", vue="selection"))
+
+
+@bp.route("/offres/<int:offre_id>/avis", methods=["POST"])
+def offre_avis(offre_id):
+    """« Pas pour moi » ou « Elle était bonne » : une leçon pour le tri suivant."""
+    o = db.session.get(OffreCollectee, offre_id) or abort(404)
+    job_matcher.donner_avis(o, request.form.get("avis", ""),
+                            request.form.get("motif", ""))
+    return redirect(url_for("jobs.daily_jobs", vue="selection")
+                    + "#collectee-{}".format(o.id))
 
 
 @bp.route("/rattraper", methods=["POST"])

@@ -128,15 +128,33 @@
 {% block content %}
 <div class="page-head">
   <h2>💼 Veille emploi</h2>
-  <p class="sub">Écrite chaque matin par la tâche Claude : les offres qui te
-    ressemblent, pourquoi, et comment postuler.</p>
+  <p class="sub">Les offres des alertes mail et de Welcome to the Jungle,
+    triées chaque jour à midi par Claude : celles qui te ressemblent,
+    pourquoi, et comment postuler.</p>
   <div class="page-links">
     <a href="{{ url_for('jobs.letters') }}">📄 Lettres de motivation</a>
     <a href="{{ url_for('jobs.levees') }}">💶 Levées de fonds</a>
   </div>
 </div>
 
-{% if reports is none %}
+<nav class="jw-tabs" aria-label="Volets de la recherche">
+  {% for t in onglets %}
+  <a href="{{ url_for('jobs.daily_jobs', vue=t.code) if t.code != 'selection' else url_for('jobs.daily_jobs') }}"
+     class="{{ 'fam-' ~ t.code if t.code in ('ppo', 'po', 'ia') }}{{ ' eng' if t.code == 'engagements' }}{{ ' sel' if t.code == 'selection' }}{{ ' active' if t.code == vue }}"
+     {% if t.code == vue %}aria-current="page"{% endif %}>
+    {{ t.label }}{% if t.n is not none %} <span class="n tnum">{{ t.n }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+<script>
+  // Sur téléphone, l'onglet choisi peut tomber hors de l'écran : on le ramène.
+  document.querySelector('.jw-tabs a.active')
+    ?.scrollIntoView({inline: 'center', block: 'nearest'});
+</script>
+
+{% if vue == 'selection' %}
+{% include "jobs_selection.html" %}
+
+{% elif reports is none %}
 <p>Le dossier de veille n'est pas configuré. Ajoute dans ton <code>.env</code> :</p>
 <pre>JOB_SEARCH_DIR=C:\chemin\vers\Recherche de CDI</pre>
 <p class="muted">Awen lira alors les comptes rendus écrits chaque matin par le
@@ -163,20 +181,6 @@ la tâche tourne chaque matin à 9h.</p>
   {% endif %}
 </div>
 {% endif %}
-
-<nav class="jw-tabs" aria-label="Volets de la recherche">
-  {% for t in onglets %}
-  <a href="{{ url_for('jobs.daily_jobs', vue=t.code) if t.code != 'jour' else url_for('jobs.daily_jobs') }}"
-     class="{{ 'fam-' ~ t.code if t.code in ('ppo', 'po', 'ia') }}{{ ' eng' if t.code == 'engagements' }}{{ ' active' if t.code == vue }}"
-     {% if t.code == vue %}aria-current="page"{% endif %}>
-    {{ t.label }}{% if t.n is not none %} <span class="n tnum">{{ t.n }}</span>{% endif %}</a>
-  {% endfor %}
-</nav>
-<script>
-  // Sur téléphone, l'onglet choisi peut tomber hors de l'écran : on le ramène.
-  document.querySelector('.jw-tabs a.active')
-    ?.scrollIntoView({inline: 'center', block: 'nearest'});
-</script>
 
 {% if vue != 'jour' %}
 <section class="jw-volet">
