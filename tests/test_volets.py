@@ -142,6 +142,26 @@ class VoletsTest(unittest.TestCase):
                          ["ppo", "po", "ia"])
         self.assertEqual(r["offers"][0]["volet"]["label"], "PPO / AMOA")
 
+    def test_site_de_l_offre(self):
+        """Une pastille par site d'emploi (14/12/2026)."""
+        def site(liens):
+            return job_watch._site(job_watch._actions(liens, ""))
+        self.assertEqual(site("Plateforme : https://www.welcometothejungle.com/fr/companies/x/jobs/y"),
+                         {"code": "wttj", "label": "Welcome to the Jungle"})
+        self.assertEqual(site("Plateforme : https://www.lesjeudis.com/emploi/123")["code"], "jeudis")
+        self.assertEqual(site("Plateforme : https://www.licornesociety.com/jobs/abc")["code"], "licorne")
+        self.assertEqual(site("Plateforme : https://candidat.francetravail.fr/offres/1")["code"],
+                         "francetravail")
+        # Le lien de l'annonce passe avant celui de la candidature.
+        self.assertEqual(site("Candidature directe : https://jobs.lever.co/x/1\n"
+                              "Plateforme : https://www.hellowork.com/fr-fr/emplois/1.html")["code"],
+                         "hellowork")
+        self.assertEqual(site("Plateforme : https://jobs.ashbyhq.com/x/1"),
+                         {"code": "carriere", "label": "Site carrière"})
+        self.assertEqual(site("Plateforme : https://careers.exemple.fr/1"),
+                         {"code": "autre", "label": "exemple.fr"})
+        self.assertIsNone(job_watch._site([]))
+
     def test_familles_anciennes(self):
         r = job_watch.parse_report(ANCIEN, date(2026, 12, 1), "2026-12-01")
         self.assertEqual(r["offers"][0]["volet"]["code"], "po")

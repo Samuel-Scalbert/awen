@@ -12,6 +12,7 @@
   </header>
 
   <div class="jw-chips">
+    {% if o.site %}<span class="jw-chip site site-{{ o.site.code }}">{{ o.site.label }}</span>{% endif %}
     {% if o.verdict %}<span class="jw-chip verdict {{ o.verdict.kind }}">{{ o.verdict.label }}</span>{% endif %}
     {% if o.best %}<span class="jw-chip verdict go">Meilleur fit du jour</span>{% endif %}
     {% if o.volet %}<span class="jw-chip fam fam-{{ o.volet.code }}">{{ o.volet.label }}</span>

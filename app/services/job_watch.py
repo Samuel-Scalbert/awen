@@ -210,6 +210,42 @@ def _host(url):
     return ".".join(parts[-keep:])
 
 
+# Les sites d'emploi reconnus, chacun avec sa pastille de couleur sur la
+# carte de l'offre (14/12/2026) : on voit d'un coup d'œil d'où elle vient.
+SITES = {
+    "welcometothejungle.com": ("wttj", "Welcome to the Jungle"),
+    "hellowork.com": ("hellowork", "HelloWork"),
+    "apec.fr": ("apec", "APEC"),
+    "francetravail.fr": ("francetravail", "France Travail"),
+    "linkedin.com": ("linkedin", "LinkedIn"),
+    "indeed.com": ("indeed", "Indeed"),
+    "lesjeudis.com": ("jeudis", "Les Jeudis"),
+    "licornesociety.com": ("licorne", "Licorne Society"),
+    "free-work.com": ("freework", "Free-Work"),
+}
+# Les outils de candidature des entreprises : l'offre vient de leur propre
+# page carrière, pas d'un site d'emploi.
+_ATS = ("lever.co", "ashbyhq.com", "workable.com", "greenhouse.io", "taleez.com",
+        "welcomekit.co", "teamtailor.com", "smartrecruiters.com", "recruitee.com",
+        "personio.de", "personio.com", "jobteaser.com")
+
+
+def _site(actions):
+    """Le site d'où vient l'offre : celui du lien « Voir l'offre », sinon du
+    premier lien. Un site inconnu garde son nom de domaine."""
+    if not actions:
+        return None
+    a = next((a for a in actions if a["kind"] == "offer"), actions[0])
+    host = a["host"]
+    if host in SITES:
+        code, label = SITES[host]
+    elif host in _ATS:
+        code, label = "carriere", "Site carrière"
+    else:
+        code, label = "autre", host
+    return {"code": code, "label": label}
+
+
 def _actions(links_text, body):
     """Liens typés : « offer » pour lire l'annonce, « apply » pour postuler.
 
@@ -433,6 +469,7 @@ def _parse_offer(block, ref, today):
 
     published = _published(fields.get("published"), ref)
     age = (today - published).days if published else None
+    actions = _actions(sections.get("links"), body)
 
     return {
         # Clés historiques, lues telles quelles par Jarvis.
@@ -457,7 +494,8 @@ def _parse_offer(block, ref, today):
         "other_fields": other_fields,
         "sections": sections,
         "other_sections": other_sections,
-        "actions": _actions(sections.get("links"), body),
+        "actions": actions,
+        "site": _site(actions),
         "links_note": _links_note(sections.get("links", "")),
     }
 

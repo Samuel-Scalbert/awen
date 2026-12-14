@@ -1689,6 +1689,23 @@ form.cancel { justify-content: flex-start; }
   border-color: color-mix(in srgb, var(--fam) 45%, transparent);
   color: var(--fam);
 }
+/* Le site d'où vient l'offre : une couleur par site d'emploi (14/12/2026).
+   Les sites inconnus et les pages carrière restent neutres. */
+.jw-chip.site {
+  --site: var(--muted-strong);
+  background: color-mix(in srgb, var(--site) 14%, transparent);
+  border-color: color-mix(in srgb, var(--site) 55%, transparent);
+  color: var(--site);
+}
+.jw-chip.site-wttj { --site: #ffcd00; }
+.jw-chip.site-hellowork { --site: #b794f6; }
+.jw-chip.site-apec { --site: #4fc3c9; }
+.jw-chip.site-francetravail { --site: #7aa7f5; }
+.jw-chip.site-linkedin { --site: #5aa9f0; }
+.jw-chip.site-indeed { --site: #9aa6ff; }
+.jw-chip.site-jeudis { --site: #f4935f; }
+.jw-chip.site-licorne { --site: #f47fc0; }
+.jw-chip.site-freework { --site: #8fd694; }
 .jw-chip.fresh { border-color: var(--accent-ring); color: var(--accent); }
 .jw-chip.old { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
 
