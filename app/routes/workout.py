@@ -232,6 +232,11 @@ def _card(pe, done, prev, note, vise=None, graphique=None):
         start = prev_rows[0]["v"]
     else:
         start = 0
+    jour = prev["workout"].date if prev else None
+    # Les reps à battre, série par série : seulement là où un objectif a un
+    # sens (séance de force, ni reprise ni plyo).
+    goals = (objectif.a_battre(pe, prev_rows, target, jour)
+             if vise is not None and loaded else [])
     return {
         "pe": pe,
         "done": done_rows,
@@ -255,6 +260,9 @@ def _card(pe, done, prev, note, vise=None, graphique=None):
             "bloque": bool(pe.blocage),
             "done": done_rows,
             "prev": prev_rows,
+            "prevDate": jour.strftime("%d/%m") if jour else "",
+            "target": target,
+            "goals": goals,
         },
     }
 

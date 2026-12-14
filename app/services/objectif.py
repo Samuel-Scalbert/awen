@@ -252,6 +252,45 @@ def objectif(pe, pts, bilan=()):
     return out
 
 
+def a_battre(pe, avant, charge, jour=None):
+    """Les reps à viser, série par série, et d'où vient chaque chiffre.
+
+    Une de plus que la même série la dernière fois, à la même charge, sans
+    dépasser le haut de la fourchette : « j'essaye souvent d'arriver à 4 sets
+    avec +1 en rep » (14/12/2026). À une autre charge, ou sans repère, le bas
+    de la fourchette : c'est là qu'on repart après une hausse.
+
+    `avant` : les séries de la dernière fois, en charges affichées (« v ») ;
+    `charge` : la charge prévue, affichée, None sans charge ; `jour` : la
+    date de la dernière fois. Rien pour un exercice tenu au chrono.
+    """
+    if pe.unit == "sec" or not pe.sets:
+        return []
+    bas = pe.rep_min or pe.rep_max or 0
+    haut = max(pe.rep_max or 0, bas)
+    quand = jour.strftime("%d/%m") if jour else "La dernière fois"
+    out = []
+    for i in range(pe.sets):
+        p = avant[i] if i < len(avant) else (avant[-1] if avant else None)
+        if p is None:
+            reps, pourquoi = bas, "Pas encore de repère : le bas de la fourchette."
+        elif charge is not None and _change(pe, p["v"], charge):
+            reps, pourquoi = bas, ("Autre charge que le {} : on repart du bas de "
+                                   "la fourchette.".format(quand))
+        elif p["reps"] >= haut:
+            reps, pourquoi = haut, ("Le {} : {}, le haut de la fourchette. "
+                                    "Tiens-le partout et la charge monte.".format(
+                                        quand, p["reps"]))
+        elif p["reps"] + 1 < bas:
+            reps, pourquoi = bas, "Le {} : {}, vise le bas de la fourchette.".format(
+                quand, p["reps"])
+        else:
+            reps = p["reps"] + 1
+            pourquoi = "Le {} : {}, donc {} + 1.".format(quand, p["reps"], p["reps"])
+        out.append({"reps": reps, "pourquoi": pourquoi})
+    return out
+
+
 def propositions_du_bilan():
     b = coach_hebdo.dernier()
     return coach_hebdo.propositions(b) if b else []

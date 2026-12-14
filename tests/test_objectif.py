@@ -253,6 +253,39 @@ class ObjectifTest(unittest.TestCase):
         self.assertIn('class="objectif coach"', html)
         self.assertIn("Historique des poids", html)
 
+    # --- le chiffre à battre ----------------------------------------------------
+
+    def test_a_battre_une_rep_de_plus(self):
+        """Retour du 14/12/2026 : 9-9-9-9 à 41 kg, l'objectif est 10 partout."""
+        avant = [{"v": 41, "reps": r} for r in (9, 9, 9, 12)]
+        jour = datetime(2026, 12, 4)
+        g = objectif.a_battre(self.squat, avant, 41, jour)
+        self.assertEqual([x["reps"] for x in g], [10, 10, 10, 12])
+        self.assertEqual(g[0]["pourquoi"], "Le 04/12 : 9, donc 9 + 1.")
+        self.assertIn("haut de la fourchette", g[3]["pourquoi"])
+
+    def test_a_battre_apres_une_hausse_ou_sans_repere(self):
+        avant = [{"v": 36, "reps": 12}] * 4
+        g = objectif.a_battre(self.squat, avant, 41, datetime(2026, 11, 12))
+        self.assertEqual([x["reps"] for x in g], [8] * 4)
+        self.assertIn("Autre charge", g[0]["pourquoi"])
+        self.assertEqual([x["reps"] for x in objectif.a_battre(self.squat, [], 41)], [8] * 4)
+        # Moins de séries la dernière fois : la dernière sert de repère.
+        g = objectif.a_battre(self.squat, [{"v": 41, "reps": 9}] * 2, 41)
+        self.assertEqual([x["reps"] for x in g], [10] * 4)
+        # Bien en dessous de la fourchette : on vise son bas.
+        g = objectif.a_battre(self.squat, [{"v": 41, "reps": 5}] * 4, 41)
+        self.assertEqual(g[0]["reps"], 8)
+
+    def test_a_battre_dans_la_salle(self):
+        self.seance(3, 140, [9, 9, 9, 9])
+        self.seance(0, 140, [], termine=False)
+        html = self.client.get("/workouts/session").get_data(as_text=True)
+        self.assertIn('class="a-battre"', html)
+        self.assertIn("&#34;goals&#34;: [{&#34;pourquoi&#34;", html)
+        self.assertIn("Historique des poids", html)
+        self.assertNotIn('<details class="poids-box"', html)
+
     def test_ni_objectif_en_reprise_ni_en_plyo(self):
         for focus in ("Reprise", "Plyo"):
             w = self.seance(0, 140, [], focus=focus, termine=False)

@@ -128,7 +128,17 @@
   function render(c) {
     const d = c.data;
     const total = Math.max(d.sets, d.done.length);
-    const rows = ['<li class="sets-head"><span></span><span>Dernière fois</span>'
+    // Avec un objectif, trois colonnes : la dernière fois, l'objectif,
+    // aujourd'hui. « Je comprends rien entre les anciens sets et les reps
+    // du coach » (14/12/2026) : chaque chiffre a sa colonne et son nom.
+    const goals = d.goals || [];
+    const withGoals = goals.length > 0;
+    c.list.classList.toggle("with-goals", withGoals);
+    const goalCell = (i) => withGoals
+      ? '<span class="set-goal">' + (goals[i] ? goals[i].reps : "") + '</span>' : "";
+    const rows = ['<li class="sets-head"><span></span><span>'
+      + (withGoals && d.prevDate ? d.prevDate : "Dernière fois") + '</span>'
+      + (withGoals ? '<span class="set-goal">Objectif</span>' : "")
       + '<span>Aujourd\'hui</span><span></span></li>'];
     for (let i = 0; i < total; i++) {
       const now = d.done[i], before = d.prev[i];
@@ -138,7 +148,8 @@
         rows.push('<li class="set-done" data-set="' + now.id + '">'
           + '<span class="set-n">' + (i + 1) + '</span>'
           + '<span class="set-prev">' + prevTxt + '</span>'
-          + '<span class="set-now">' + setText(d, now, true) + '</span>'
+          + goalCell(i)
+          + '<span class="set-now">' + setText(d, now, !withGoals) + '</span>'
           + '<span class="set-end">'
           + (dl ? '<span class="set-delta ' + dl.cls + '">' + dl.txt + '</span>' : "")
           + '<button type="button" class="del" aria-label="Supprimer la série ' + (i + 1) + '">✕</button>'
@@ -148,19 +159,36 @@
         rows.push('<li class="' + (next ? "set-next" : "set-todo") + '">'
           + '<span class="set-n">' + (i + 1) + '</span>'
           + '<span class="set-prev">' + prevTxt + '</span>'
-          + '<span class="set-now">' + (next ? "à faire" : "") + '</span>'
+          + goalCell(i)
+          + '<span class="set-now">' + (next ? (withGoals ? "en cours" : "à faire") : "") + '</span>'
           + '<span class="set-end"></span></li>');
       }
     }
     c.list.innerHTML = rows.join("");
 
-    // Au-dessus de la saisie : quelle série, et ce qu'il y avait à battre.
+    // Au-dessus de la saisie : quelle série, et ce qu'il y a à battre. Avec
+    // un objectif, il s'affiche en grand ; sinon, une ligne de rappel.
     const n = d.done.length;
     const before = d.prev[n];
-    let cue = n < d.sets ? "Série " + (n + 1) + " sur " + d.sets
-                         : "Série en plus (" + (n + 1) + ")";
-    if (before) cue += ". La dernière fois : " + setText(d, before, true);
-    c.panel.querySelector(".set-cue").textContent = cue;
+    const goal = n < d.sets ? goals[n] : null;
+    const big = c.panel.querySelector(".a-battre");
+    const cueEl = c.panel.querySelector(".set-cue");
+    if (big) big.hidden = !goal;
+    cueEl.hidden = !!goal;
+    if (goal) {
+      big.querySelector(".a-battre-serie").textContent =
+        "Série " + (n + 1) + " sur " + d.sets + " · à battre";
+      big.querySelector(".a-battre-n").textContent = goal.reps;
+      big.querySelector(".a-battre-quoi").textContent = "reps"
+        + (d.target ? (d.assist ? " avec " + num(d.target) + " kg d'assistance"
+                                : " à " + num(d.target) + " kg") : "");
+      big.querySelector(".a-battre-pourquoi").textContent = goal.pourquoi;
+    } else {
+      let cue = n < d.sets ? "Série " + (n + 1) + " sur " + d.sets
+                           : "Série en plus (" + (n + 1) + ")";
+      if (before) cue += ". La dernière fois : " + setText(d, before, true);
+      cueEl.textContent = cue;
+    }
 
     const done = d.done.length >= d.sets;
     c.fini.hidden = !done;
@@ -263,8 +291,13 @@
     const same = (s) => s && (!d.loaded || sameLoad(d, s.v, read(f.elements.weight)));
     const last = d.done[d.done.length - 1];
     const before = d.prev[d.done.length];
+    // L'objectif de la série d'abord, tant qu'on est à la charge prévue : le
+    // bouton vert affiche ce qu'il y a à atteindre, un toucher s'il est tenu.
+    const goal = (d.goals || [])[d.done.length];
+    const atTarget = !d.target || sameLoad(d, read(f.elements.weight), d.target);
     let reps;
     if (d.kind === "sec") reps = d.repmax;
+    else if (goal && atTarget) reps = goal.reps;
     else if (same(last)) reps = last.reps;
     else if (same(before)) reps = before.reps;
     else reps = d.repmin || d.repmax || 0;
