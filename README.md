@@ -116,17 +116,24 @@ Jobs, avec leur grille, leur fit, leur angle et la question à poser.
   lecture seule : il ne marque rien comme lu et ne déplace rien. Il garde
   les liens qui mènent à une annonce, c'est-à-dire de forme connue ou dont la
   page contient le bloc JSON-LD `JobPosting`. Les liens sont nettoyés de leurs
-  traceurs.
+  traceurs. Les liens de suivi qui mènent à la même annonce n'en font
+  qu'une, et leurs textes la nomment : l'APEC en met cinq par offre
+  (intitulé, entreprise, contrat, lieu).
 - **La collecte Welcome to the Jungle.** Ce site n'envoie plus d'alertes.
   Samuel lance depuis son PC une tâche Claude qui relève ses matchs dans sa
   session Chrome et dépose la liste dans `Recherche de CDI/Offres
   collectees/`. `sync-jobs.ps1` la pousse vers le serveur. Les consignes de
   la tâche sont dans `_Instructions collecte WTTJ (lancement manuel).md`.
+  La tâche copie le texte de chaque annonce sous sa ligne (lignes « > … ») :
+  le site bloque les robots, Awen n'a donc pas à le lire. Un fichier n'est
+  lu qu'une fois.
 
 **Le tri.**
 
 1. Chaque annonce est lue sur sa page, puis passe un premier tri sans
-   Claude. Il écarte les intitulés seniors, les stages et alternances, les
+   Claude. Les sites lents (WTTJ, APEC, Indeed, HelloWork, LinkedIn) se
+   lisent une page à la fois ; un site qui bloque les robots est signalé
+   sur la page, et ses offres sont jugées sur leur seul intitulé. Il écarte les intitulés seniors, les stages et alternances, les
    offres hors Île-de-France, celles de plus de 30 jours et celles déjà vues
    (registre `Offres vues.csv`, ou même poste reçu par un autre lien).
 2. Les autres partent à Claude par lots de six (`app/services/job_matcher.py`),
@@ -142,10 +149,18 @@ Jobs, avec leur grille, leur fit, leur angle et la question à poser.
 4. Un lot qui échoue, par exemple sur une limite d'utilisation, laisse ses
    offres « à juger » : le tri suivant les reprend.
 
+**La sélection.** Une offre dont l'annonce a été lue a sa carte : score,
+grille, fit, friction, angle, question. Une offre jugée sur son seul
+intitulé va dans « À ouvrir », sans score ni angle, avec ce qu'il faut
+vérifier.
+
 **Il apprend de ses erreurs.** « Pas pour moi » (avec une raison facultative)
 retire une offre retenue. « Elle était bonne » remet dans la sélection une
-offre écartée. Chaque avis contraire au verdict devient une leçon, relue au
-tri suivant, comme les offres rattrapées de l'ancienne veille.
+offre écartée. « J'ai postulé » la range dans les candidatures. Chaque avis
+contraire au verdict devient une leçon, relue au tri suivant, comme les
+offres rattrapées de l'ancienne veille. Le bilan des sources dit, sur trente
+jours, ce que chaque site a apporté : offres reçues, lues, retenues,
+postulées.
 
 Une offre de la sélection se choisit dans le formulaire des lettres de
 motivation : sa référence est `collectee:<id>`.

@@ -21,7 +21,7 @@ reprend.
 import json
 import re
 import threading
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import click
@@ -42,6 +42,7 @@ TEXTE_LOT = 6000          # caractères d'annonce envoyés par offre
 LECONS_MAX = 15
 VERROU = timedelta(hours=2)    # un tri « en cours » plus vieux a été interrompu
 JOURS_SELECTION = 7
+JOURS_BILAN = 30
 
 GRILLE = ("metier", "environnement", "apprentissage", "sens", "faisabilite")
 NIVEAUX = ("fort", "moyen", "faible")
@@ -119,14 +120,15 @@ def lecons():
                   .order_by(OffreCollectee.avis_le.desc()).limit(40))
     for o in contraires:
         retenue = o.verdict in ("postuler", "considerer")
-        bonne = o.avis == "bonne"
+        bonne = o.avis in ("bonne", "postule")
         if retenue == bonne:
             continue
         raison = o.motif if not retenue else (o.details.get("fit") or "")
         out.append("- {}, {} : tu l'avais {} ({}). Samuel la juge {}{}.".format(
             o.intitule or "?", o.entreprise or "?",
             "retenue" if retenue else "écartée", " ".join(raison.split())[:220],
-            "bonne" if bonne else "pas pour lui",
+            "assez bonne pour y postuler" if o.avis == "postule"
+            else "bonne" if bonne else "pas pour lui",
             " : « {} »".format(o.avis_motif.strip()) if o.avis_motif.strip() else ""))
         if len(out) >= LECONS_MAX:
             break
@@ -237,10 +239,15 @@ def appliquer(offres, reponse):
             verdict = "considerer"
         grille = r.get("grille") if isinstance(r.get("grille"), dict) else {}
         o.verdict, o.volet, o.score = verdict, volet, _entier(r.get("score"))
+        champs = {k: " ".join(str(r.get(k) or "").split()) for k in (
+            "experience", "salaire", "fit", "friction", "angle", "question", "cv")}
+        if not o.lue:
+            # Sur un intitulé, un angle ou une question d'entretien seraient
+            # inventés : seul reste ce qu'il faut vérifier en l'ouvrant.
+            champs.update(friction="", angle="", question="", cv="")
         o.analyse = json.dumps({
             "grille": {k: grille.get(k) for k in GRILLE if grille.get(k) in NIVEAUX},
-            **{k: " ".join(str(r.get(k) or "").split()) for k in (
-                "experience", "salaire", "fit", "friction", "angle", "question", "cv")},
+            **champs,
         }, ensure_ascii=False)
         o.motif = " ".join(str(r.get("motif") or "").split()) if verdict == "ecarter" else ""
         o.etat, o.jugee_le = "jugee", datetime.now()
@@ -348,20 +355,22 @@ def lancer():
 
 
 ORDRE = {"postuler": 0, "considerer": 1}
+AVIS = ("bonne", "pas_pour_moi", "postule")
 
 
 def selection(jours=JOURS_SELECTION, aujourd_hui=None):
     """Les offres retenues des derniers jours, groupées par jour de tri.
 
     [{"jour": date, "offres": [...]}], le plus récent d'abord ; dans un jour,
-    les « postuler » avant les « considérer », puis par score.
+    les « postuler » avant les « considérer », puis par score. Une offre où
+    Samuel a postulé quitte la sélection pour ses candidatures.
     """
     aujourd_hui = aujourd_hui or date.today()
     depuis = datetime.combine(aujourd_hui - timedelta(days=jours - 1), datetime.min.time())
     offres = (OffreCollectee.query
               .filter(OffreCollectee.etat == "jugee",
                       OffreCollectee.verdict.in_(("postuler", "considerer")),
-                      OffreCollectee.avis != "pas_pour_moi",
+                      OffreCollectee.avis.notin_(("pas_pour_moi", "postule")),
                       OffreCollectee.jugee_le >= depuis).all())
     offres += (OffreCollectee.query
                .filter(OffreCollectee.avis == "bonne",
@@ -373,6 +382,37 @@ def selection(jours=JOURS_SELECTION, aujourd_hui=None):
     return [{"jour": j, "offres": sorted(l, key=lambda o: (
                 ORDRE.get(o.verdict, 0 if o.avis == "bonne" else 2), -(o.score or 0)))}
             for j, l in sorted(jours_.items(), reverse=True)]
+
+
+def candidatures(jours=JOURS_BILAN, aujourd_hui=None):
+    """Les offres où Samuel a postulé ces derniers jours, la plus récente d'abord."""
+    aujourd_hui = aujourd_hui or date.today()
+    depuis = datetime.combine(aujourd_hui - timedelta(days=jours - 1), datetime.min.time())
+    return (OffreCollectee.query
+            .filter(OffreCollectee.avis == "postule", OffreCollectee.avis_le >= depuis)
+            .order_by(OffreCollectee.avis_le.desc()).all())
+
+
+def bilan_sources(jours=JOURS_BILAN, aujourd_hui=None):
+    """Ce que chaque site a apporté ces derniers jours : de quoi couper une
+    alerte qui ne mène à rien.
+
+    [{"site", "recues", "lues", "retenues", "postulees"}], le plus utile
+    d'abord. `retenues` compte aussi les offres rattrapées par Samuel.
+    """
+    aujourd_hui = aujourd_hui or date.today()
+    depuis = datetime.combine(aujourd_hui - timedelta(days=jours - 1), datetime.min.time())
+    par_site = {}
+    for o in OffreCollectee.query.filter(OffreCollectee.created_at >= depuis):
+        s = par_site.setdefault(collecte_offres_site(o) or "Autre", {
+            "recues": 0, "lues": 0, "retenues": 0, "postulees": 0})
+        s["recues"] += 1
+        s["lues"] += bool(o.lue)
+        s["retenues"] += (o.verdict in ("postuler", "considerer")
+                          or o.avis in ("bonne", "postule"))
+        s["postulees"] += o.avis == "postule"
+    return sorted(({"site": k, **v} for k, v in par_site.items()),
+                  key=lambda s: (-s["postulees"], -s["retenues"], -s["recues"]))
 
 
 def ecartees(jours=2, aujourd_hui=None):
@@ -397,7 +437,7 @@ def en_attente():
 
 
 def donner_avis(o, avis, motif=""):
-    o.avis = avis if avis in ("bonne", "pas_pour_moi") else ""
+    o.avis = avis if avis in AVIS else ""
     o.avis_motif = " ".join((motif or "").split())[:500] if o.avis else ""
     o.avis_le = datetime.now() if o.avis else None
     db.session.commit()
@@ -407,13 +447,21 @@ def donner_avis(o, avis, motif=""):
 # La commande du timer
 
 
+def declencheur_cli(maintenant=None):
+    """« midi » pour le passage du timer, « main » pour une commande lancée à
+    une autre heure : le timer appelle la même commande, sans argument, et
+    son unité systemd ne se change qu'avec sudo."""
+    h = (maintenant or datetime.now()).time()
+    return "midi" if time(11, 55) <= h < time(12, 30) else "main"
+
+
 @click.command("tri-offres")
 @click.option("--sans-mails", is_flag=True, help="Ne pas relever la boîte mail.")
 @click.option("--sans-claude", is_flag=True, help="Collecter seulement, sans juger.")
 @with_appcontext
 def commande(sans_mails, sans_claude):
     """Collecte les offres et les juge avec le skill job-matcher (le tri de midi)."""
-    tri = trier("midi", avec_mails=not sans_mails, avec_claude=not sans_claude)
+    tri = trier(declencheur_cli(), avec_mails=not sans_mails, avec_claude=not sans_claude)
     if tri is None:
         raise click.ClickException("Un tri tourne déjà.")
     click.echo("Tri {} : {} mail{} lu{}, {} offre{} nouvelle{}, {} jugée{}, {} retenue{}.".format(

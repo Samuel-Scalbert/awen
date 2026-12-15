@@ -43,7 +43,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 import requests
 from flask import current_app
 
-from ..models import MailOffres, OffreCollectee, db
+from ..models import CollecteLue, MailOffres, OffreCollectee, db
 from . import rattrapage
 from .rattrapage import REGISTRE, TEXTE_MAX, UA, _norm
 
@@ -61,10 +61,13 @@ TIMEOUT = 15
 # une à une, à ECART secondes d'intervalle ; au premier blocage, le site n'est
 # plus sollicité jusqu'au passage suivant. Seules les pages des sites
 # comptent : leurs serveurs de liens de suivi (emails.hellowork.com,
-# neomarket.diffusion.apec.fr) ne font que rediriger.
+# neomarket.diffusion.apec.fr) ne font que rediriger. LinkedIn répond « 429,
+# trop de demandes » à une lecture pressée (15/12/2026 : 3 annonces lues sur
+# 12) : un 429 se retente une fois, après une pause.
 LENTS = ("www.welcometothejungle.com", "www.apec.fr", "fr.indeed.com",
-         "www.hellowork.com")
+         "www.hellowork.com", "www.linkedin.com")
 ECART = 2.0
+PAUSE_429 = 3 * ECART
 
 # --------------------------------------------------------------------------
 # Les liens
@@ -169,10 +172,11 @@ def liens_du_mail(msg):
 def candidats(liens, limite=LIENS_PAR_MAIL):
     """Les liens qui peuvent mener à une annonce, regroupés.
 
-    Renvoie [{"url", "connu", "indice"}] : `connu` si le lien a déjà la forme
-    d'une annonce (url est alors sa forme canonique). Le titre d'un même
-    poste revient souvent deux fois (le titre, puis « Voir l'offre ») : on
-    garde le texte le plus parlant.
+    Renvoie [{"url", "connu", "indice", "textes"}] : `connu` si le lien a
+    déjà la forme d'une annonce (url est alors sa forme canonique). Le titre
+    d'un même poste revient souvent deux fois (le titre, puis « Voir
+    l'offre ») : on garde le texte le plus parlant. `textes` garde le texte
+    de chaque lien, dans l'ordre, pour `regrouper`.
     """
     par_url = {}
     for url, texte, suite in liens:
@@ -186,9 +190,51 @@ def candidats(liens, limite=LIENS_PAR_MAIL):
         if deja is None:
             if len(par_url) >= limite:
                 continue
-            par_url[cle] = {"url": cle, "connu": bool(canon), "indice": indice}
+            par_url[cle] = deja = {"url": cle, "connu": bool(canon), "indice": indice,
+                                   "textes": []}
         elif len(texte) > len(deja["indice"].split(" — ")[0]):
             deja["indice"] = indice
+        deja["textes"].append(texte)
+    return list(par_url.values())
+
+
+# Les textes de lien qui ne disent rien du poste.
+_BOUTON = re.compile(r"^(voir|postuler|je postule|d[ée]couvrir|en savoir|lire|"
+                     r"view|apply|see|consulter)\b", re.I)
+
+
+def regrouper(gardes):
+    """Les liens d'un mail qui mènent à la même annonce n'en font qu'une.
+
+    L'APEC met cinq liens de suivi différents par offre (logo, intitulé,
+    entreprise, contrat, lieu) : une fois suivis, ils mènent tous à la même
+    annonce, et leurs textes mis bout à bout la décrivent, « Product Owner
+    F/H | WINSIDE TECHNOLOGY | CDI | Paris 09 - 75 ».
+
+    Seuls se mettent bout à bout les textes de liens distincts : les liens
+    d'un même lien connu (LinkedIn) gardent leur indice, plus parlant.
+    """
+    par_url, liens = {}, {}
+    for c in gardes:
+        deja = par_url.get(c["url"])
+        textes = [t for t in (c.get("textes") or []) if t][:1]
+        if deja is None:
+            par_url[c["url"]] = dict(c)
+            liens[c["url"]] = textes
+        else:
+            liens[c["url"]] += textes
+            if len(c["indice"]) > len(deja["indice"]):
+                deja["indice"] = c["indice"]
+    for url, c in par_url.items():
+        c.pop("textes", None)
+        vus, textes = set(), []
+        for t in liens[url]:
+            t = t.strip(" •·|")
+            if t and not _BOUTON.match(t) and t.lower() not in vus:
+                vus.add(t.lower())
+                textes.append(t)
+        if len(textes) >= 2:
+            c["indice"] = " | ".join(textes)
     return list(par_url.values())
 
 
@@ -222,8 +268,13 @@ def _get(url, suivre=True):
             if attente > 0:
                 time.sleep(attente)
             _derniere[lent] = time.monotonic()
-    r = requests.get(url, timeout=TIMEOUT, allow_redirects=suivre, headers={
-        "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"})
+    entetes = {"User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"}
+    r = requests.get(url, timeout=TIMEOUT, allow_redirects=suivre, headers=entetes)
+    if r.status_code == 429 and lent:
+        with _verrou_lents:
+            time.sleep(PAUSE_429)
+            _derniere[lent] = time.monotonic()
+        r = requests.get(url, timeout=TIMEOUT, allow_redirects=suivre, headers=entetes)
     if _barrage(r):
         if lent:
             _bloques.add(lent)
@@ -436,39 +487,60 @@ def _racine():
 
 
 _PROBLEME = re.compile(r"^\W*probl[eè]me\s*:\s*(.+)$", re.I)
+_CITATION = re.compile(r"^\s*>\s?(.*)$")
+TEXTE_MIN = 300           # caractères : en dessous, ce n'est pas une annonce
 
 
 def releve_collectes(jours=JOURS_COLLECTES):
-    """Les listes déposées par la collecte Welcome to the Jungle.
+    """Les listes déposées par la collecte Welcome to the Jungle, pas encore lues.
 
     Le format est souple, pour ne pas dépendre de la mise en forme de la
     tâche : chaque ligne qui porte un lien est une offre, le reste de la
-    ligne en est l'indice (« Intitulé | Entreprise | Lieu | Publiée »). Une
-    ligne « Problème : … » (session expirée, préférences du profil) remonte
-    telle quelle sur la page Jobs.
+    ligne en est l'indice (« Intitulé | Entreprise | Lieu | Publiée »). Les
+    lignes citées (« > … ») qui la suivent sont le texte de l'annonce, que la
+    tâche copie depuis la session Chrome de Samuel : Awen n'a alors pas à la
+    lire sur le site, qui bloque les robots. Une ligne « Problème : … »
+    (session expirée, préférences du profil) remonte telle quelle sur la
+    page Jobs.
 
-    Renvoie (candidats, problèmes).
+    Un fichier déjà lu (CollecteLue) ne se relit pas : ses problèmes ne
+    remontent qu'une fois.
+
+    Renvoie (candidats, problèmes, fichiers lus [(nom, modifié le, nb)]).
     """
     base = _racine()
     dossier = base / DOSSIER_COLLECTES if base else None
     if dossier is None or not dossier.is_dir():
-        return [], []
+        return [], [], []
     limite = datetime.now() - timedelta(days=jours)
-    vus, out, problemes = set(), [], []
+    deja = {(c.nom, c.modifie_le) for c in CollecteLue.query.filter(
+        CollecteLue.modifie_le >= limite)}
+    vus, out, problemes, fichiers = set(), [], [], []
     for f in sorted(dossier.iterdir()):
         if f.suffix.lower() not in (".md", ".txt", ".csv", ".json") or f.name.startswith("_"):
             continue
         try:
-            if datetime.fromtimestamp(f.stat().st_mtime) < limite:
+            modifie = datetime.fromtimestamp(int(f.stat().st_mtime))
+            if modifie < limite or (f.name[:200], modifie) in deja:
                 continue
             lignes = f.read_text(encoding="utf-8-sig").splitlines()
         except (OSError, UnicodeDecodeError):
             continue
+        avant = len(out)
+        courante = None                     # l'offre dont on lit le texte
         for ligne in lignes:
             m = _PROBLEME.match(ligne)
             if m:
                 problemes.append("{} : {}".format(f.stem, m.group(1).strip()))
+                courante = None
                 continue
+            m = _CITATION.match(ligne)
+            if m:
+                if courante is not None:
+                    courante["corps"].append(m.group(1).rstrip())
+                continue
+            if ligne.strip():
+                courante = None             # un titre, une offre, autre chose
             for url in _URL.findall(ligne):
                 url = url.rstrip(".,;>*_")
                 canon = canonique(url)
@@ -481,9 +553,14 @@ def releve_collectes(jours=JOURS_COLLECTES):
                     continue
                 vus.add(cle)
                 reste = ligne.replace(url, " ").strip(" -*|\t<>[]()")
-                out.append({"url": cle, "connu": True, "indice": " ".join(reste.split()),
-                            "origine": f.name})
-    return out, problemes
+                courante = {"url": cle, "connu": True, "indice": " ".join(reste.split()),
+                            "origine": f.name, "corps": []}
+                out.append(courante)
+        for c in out[avant:]:
+            corps = "\n".join(c.pop("corps")).strip()
+            c["texte"] = re.sub(r"\n{3,}", "\n\n", corps)[:TEXTE_MAX]
+        fichiers.append((f.name[:200], modifie, len(out) - avant))
+    return out, problemes, fichiers
 
 
 # --------------------------------------------------------------------------
@@ -504,7 +581,7 @@ _HORS_IDF = re.compile(
     r"gen[eè]ve|lausanne|luxembourg|munich|milan|lisbon|lisbonne|"
     r"united kingdom|royaume-uni|germany|allemagne|spain|espagne|"
     r"united states|[ée]tats-unis|canada|montr[ée]al)\b", re.I)
-_IDF = re.compile(r"\b(paris|[ée]le-de-france|ile de france|la d[ée]fense|"
+_IDF = re.compile(r"\b(paris|[iîée]le[- ]de[- ]france|la d[ée]fense|"
                   r"t[ée]l[ée]travail|remote|full remote|hybride)\b", re.I)
 _CP_IDF = ("75", "77", "78", "91", "92", "93", "94", "95")
 
@@ -518,7 +595,8 @@ def premier_tri(o, aujourd_hui=None):
     if _STAGE.search(titre):
         return "Pas un CDI : « {} ».".format(titre)
     lieu = o.lieu or ""
-    codes = re.findall(r"\((\d{2})\d{3}\)", lieu)
+    codes = re.findall(r"\((\d{2})\d{3}\)|\s-\s(\d{2}|2[AB])$", lieu)
+    codes = [a or b for a, b in codes]
     if codes and not any(c in _CP_IDF for c in codes) and not _IDF.search(lieu):
         return "Hors Île-de-France : {}.".format(lieu)
     if not codes and _HORS_IDF.search(lieu) and not _IDF.search(lieu):
@@ -576,15 +654,100 @@ def deja_vue(o, registre):
 # Le passage
 
 
+_CONTRAT = re.compile(r"^(CDI|CDD|Int[ée]rim|Stage|Alternance|Apprentissage|"
+                      r"Freelance|Ind[ée]pendant|Mission)\b", re.I)
+_CONTRAT_FIN = re.compile(r"^(.+?)\s+(CDI|CDD|Int[ée]rim|Stage|Alternance|Freelance)$", re.I)
+_PAS_CDI = re.compile(r"^(CDD|Int[ée]rim|Stage|Alternance|Apprentissage)", re.I)
+_LIEU = re.compile(r"\s-\s(?:\d{2}|2[AB])$|\(\d{5}\)|\((?:hybrid|on-site|remote|"
+                   r"hybride|sur site|t[ée]l[ée]travail)\)", re.I)
+_PUBLIEE = re.compile(r"publi[ée]e?\s+le\s+(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", re.I)
+
+
+def _coupe_lieu(morceau):
+    """Le lieu au début d'un morceau d'indice, sans ce qui le suit ; "" si
+    le morceau ne commence pas par un lieu."""
+    m = _LIEU.search(morceau)
+    if m:
+        return morceau[:m.end()].strip()
+    villes = [v for r in (_IDF, _HORS_IDF) for v in r.finditer(morceau)]
+    villes.sort(key=lambda v: v.start())
+    if not villes or villes[0].start() > 0:
+        return ""
+    fin = villes[0].end()
+    for v in villes[1:]:                    # « Paris, Île-de-France »
+        if v.start() - fin > 3:
+            break
+        fin = max(fin, v.end())
+    return morceau[:fin].strip()
+
+
+def _date_liste(texte, aujourd_hui=None):
+    """« Publiée le 14/12 » : l'année est celle du dernier 14/12 passé."""
+    m = _PUBLIEE.search(texte or "")
+    if not m:
+        return None
+    aujourd_hui = aujourd_hui or date.today()
+    jour, mois = int(m.group(1)), int(m.group(2))
+    annee = int(m.group(3)) if m.group(3) else aujourd_hui.year
+    try:
+        d = date(annee, mois, jour)
+    except ValueError:
+        return None
+    if not m.group(3) and d > aujourd_hui:
+        d = d.replace(year=annee - 1)
+    return d
+
+
 def _indice_liste(o):
-    """« Intitulé | Entreprise | Lieu » : de quoi nommer une offre illisible."""
-    morceaux = [x.strip() for x in re.split(r"\s+[|—–]\s+", o.indice or "") if x.strip()]
-    if not o.intitule and morceaux:
+    """De quoi nommer une offre que la page n'a pas décrite.
+
+    - Liste WTTJ : « Intitulé | Entreprise | Lieu | Publiée le JJ/MM ».
+    - Mail de l'APEC, une fois ses liens regroupés : « Intitulé | Entreprise
+      | CDI | Paris 09 - 75 ».
+    - Mail de LinkedIn : « Intitulé — Entreprise · Lieu (Hybrid) ».
+
+    Ne remplit que les champs vides : ce que dit la page l'emporte.
+    Renvoie le contrat lu dans l'indice (« CDI », « CDD »…), ou "".
+    """
+    morceaux = [x.strip(" •") for x in re.split(r"\s+[|—–·•]\s+", o.indice or "")
+                if x.strip(" •")]
+    if not morceaux:
+        return ""
+    if not o.intitule:
         o.intitule = morceaux[0][:200]
-    if not o.entreprise and len(morceaux) > 1 and o.source == "wttj":
-        o.entreprise = morceaux[1][:120]
-    if not o.lieu and len(morceaux) > 2 and o.source == "wttj":
-        o.lieu = morceaux[2][:120]
+    hote = urlparse(o.url or "").netloc
+    if o.source == "wttj":
+        if not o.entreprise and len(morceaux) > 1:
+            o.entreprise = morceaux[1][:120]
+        if not o.lieu and len(morceaux) > 2 and not _PUBLIEE.search(morceaux[2]):
+            o.lieu = morceaux[2][:120]
+        if not o.publiee_le:
+            o.publiee_le = _date_liste(o.indice)
+        return ""
+    if not ("apec.fr" in hote or "linkedin.com" in hote):
+        return ""
+    contrat, reste = "", []
+    for m in morceaux[1:]:
+        fin = _CONTRAT_FIN.match(m)         # « Free-Work CDI »
+        if not contrat and _CONTRAT.match(m):
+            contrat = _CONTRAT.match(m).group(1)
+        elif not contrat and fin:
+            contrat = fin.group(2)
+            reste.append(fin.group(1))
+        else:
+            reste.append(m)
+    # L'entreprise vient d'abord, puis le lieu. Le texte qui suit un lien
+    # peut déborder sur l'offre suivante : le lieu s'arrête où finit ce qui
+    # en a la forme (« Paris 09 - 75 », « Paris (Hybrid) », « Paris,
+    # Île-de-France »).
+    if len(reste) == 1 and _LIEU.search(reste[0]):
+        reste = ["", reste[0]]
+    lieu = next((_coupe_lieu(m) for m in reste[1:] if _coupe_lieu(m)), "")
+    if not o.lieu and lieu:
+        o.lieu = lieu[:120]
+    if not o.entreprise and reste and reste[0]:
+        o.entreprise = reste[0][:120]
+    return contrat
 
 
 def _lire_sans_planter(url, page):
@@ -623,13 +786,14 @@ def collecter(avec_mails=True):
                     gardes.append(c)
                     if page:
                         pages[url] = page
+            gardes = regrouper(gardes)
             sujet = str(msg.get("Subject") or "")[:300]
             for c in gardes:
                 a_creer.append((c, "mail", sujet))
             mails_lus.append((msg, len(gardes)))
             nb_mails += 1
 
-    collectes, probs = releve_collectes()
+    collectes, probs, fichiers = releve_collectes()
     problemes += probs
     for c in collectes:
         a_creer.append((c, "wttj", c.get("origine", "")))
@@ -643,8 +807,13 @@ def collecter(avec_mails=True):
         connues.add(url)
         o = OffreCollectee(source=source, origine=origine[:200], url=url,
                            indice=c.get("indice", "")[:1000], etat="nouvelle")
+        if len(c.get("texte") or "") >= TEXTE_MIN:
+            # Le texte copié par la collecte WTTJ : l'annonce est déjà lue.
+            o.texte, o.lue = c["texte"], True
         db.session.add(o)
         nouvelles.append(o)
+    for nom, modifie, n in fichiers:
+        db.session.add(CollecteLue(nom=nom, modifie_le=modifie, nb_offres=n))
     for msg, n in mails_lus:
         db.session.add(MailOffres(message_id=_ident(msg), recu_le=_recu(msg),
                                   expediteur=str(msg.get("From") or "")[:200],
@@ -656,12 +825,12 @@ def collecter(avec_mails=True):
     # Les fils ne touchent qu'à des chaînes : la session de la base reste à
     # ce fil-ci.
     a_lire = OffreCollectee.query.filter_by(etat="nouvelle").all()
-    urls = [o.url for o in a_lire]
+    urls = [o.url for o in a_lire if not o.lue]
     with ThreadPoolExecutor(LECTEURS) as ex:
-        lus = list(ex.map(lambda u: _lire_sans_planter(u, pages.get(u)), urls))
+        lus_ = dict(zip(urls, ex.map(lambda u: _lire_sans_planter(u, pages.get(u)), urls)))
+    lus = [lus_.get(o.url, {}) if not o.lue else {} for o in a_lire]
     for site in sorted(_bloques):
-        n = sum(1 for u, d in zip(urls, lus)
-                if "erreur" in d and _site_lent(u) == site)
+        n = sum(1 for u in urls if "erreur" in lus_[u] and _site_lent(u) == site)
         problemes.append(
             "{} a bloqué la lecture (protection anti-robots) : {} annonce(s) "
             "jugée(s) sur leur seul intitulé.".format(site, n))
@@ -669,17 +838,19 @@ def collecter(avec_mails=True):
     for o, d in zip(a_lire, lus):
         if "erreur" in d:
             log.info("annonce illisible %s : %s", o.url, d["erreur"])
-        else:
+        elif d:
             o.texte = (d.get("texte") or "")[:TEXTE_MAX]
             o.lue = bool(d.get("lue"))
             o.intitule = (d.get("intitule") or o.intitule or "")[:200]
             o.entreprise = (d.get("entreprise") or o.entreprise or "")[:120]
             o.lieu = (d.get("lieu") or o.lieu or "")[:120]
             o.publiee_le = d.get("publiee_le") or o.publiee_le
-        _indice_liste(o)
+        contrat = _indice_liste(o)
         motif = premier_tri(o)
         if not motif and re.search(r"\b(INTERN|TEMPORARY)\b", (d.get("contrat") or "")):
             motif = "Pas un CDI ({}).".format(d["contrat"].lower())
+        if not motif and _PAS_CDI.match(contrat):
+            motif = "Pas un CDI ({}).".format(contrat)
         if motif:
             o.etat, o.motif = "ecartee", motif
         else:

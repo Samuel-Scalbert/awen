@@ -362,6 +362,9 @@ def _carte(o):
 
 
 def _selection():
+    """Les jours de la sélection. Dans chacun, les offres dont l'annonce a été
+    lue ont leur carte ; les autres, jugées sur leur intitulé, vont dans « À
+    ouvrir », sans score ni angle : il faut les ouvrir avant de décider."""
     jours = job_matcher.selection()
     aujourd_hui = datetime.now().date()
     for j in jours:
@@ -370,6 +373,8 @@ def _selection():
                       else j["jour"].strftime("%d/%m"))
         for o in j["offres"]:
             _carte(o)
+        j["lues"] = [o for o in j["offres"] if o.lue or o.avis == "bonne"]
+        j["a_ouvrir"] = [o for o in j["offres"] if not (o.lue or o.avis == "bonne")]
     return jours
 
 
@@ -398,7 +403,9 @@ def daily_jobs():
         banner = freshness(reports)
         families = family_totals(reports)
     if vue == "selection":
-        lettres = _lettres([o.ref for j in choix for o in j["offres"]])
+        candidatures = [_carte(o) for o in job_matcher.candidatures()]
+        lettres = _lettres([o.ref for j in choix for o in j["offres"]]
+                           + [o.ref for o in candidatures])
         tri = job_matcher.dernier_tri()
         return render_template(
             "jobs.html", reports=reports, vue=vue, onglets=onglets,
@@ -406,6 +413,7 @@ def daily_jobs():
             tri=tri, tri_actif=job_matcher.en_cours() is not None,
             attente=job_matcher.en_attente(),
             boite=collecte_offres.boite_reliee(), lettres=lettres,
+            candidatures=candidatures, bilan=job_matcher.bilan_sources(),
             problemes=[p for p in (tri.problemes or "").splitlines() if p] if tri else [])
     if reports and vue != "jour":
         # Un volet, ou les engagements, sur les quatorze derniers jours :
@@ -462,7 +470,8 @@ def tri_lancer():
 
 @bp.route("/offres/<int:offre_id>/avis", methods=["POST"])
 def offre_avis(offre_id):
-    """« Pas pour moi » ou « Elle était bonne » : une leçon pour le tri suivant."""
+    """« Pas pour moi », « Elle était bonne » ou « J'ai postulé » : une leçon
+    pour le tri suivant. Un avis vide annule le précédent."""
     o = db.session.get(OffreCollectee, offre_id) or abort(404)
     job_matcher.donner_avis(o, request.form.get("avis", ""),
                             request.form.get("motif", ""))

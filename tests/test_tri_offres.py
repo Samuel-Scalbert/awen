@@ -17,7 +17,7 @@ from unittest import mock
 
 from app import create_app
 from app.config import Config
-from app.models import MailOffres, OffreCollectee, TriOffres, db
+from app.models import CollecteLue, MailOffres, OffreCollectee, TriOffres, db
 from app.services import collecte_offres, job_matcher, lettres, rattrapage
 
 MAIL_HTML = """<html><body>
@@ -292,6 +292,19 @@ class TestSitesLents(unittest.TestCase):
         self.assertEqual(get.call_count, 1)
         self.assertIn("www.apec.fr", collecte_offres._bloques)
 
+    def test_linkedin_trop_de_demandes_se_retente(self):
+        # 15/12/2026 : LinkedIn répond 429 à une lecture pressée.
+        trop = Reponse("https://www.linkedin.com/x", "", 429)
+        trop.headers = {}
+        ok = Reponse("https://www.linkedin.com/x", "<html>ok</html>")
+        ok.headers = {}
+        with mock.patch.object(collecte_offres, "ECART", 0), \
+                mock.patch.object(collecte_offres, "PAUSE_429", 0), \
+                mock.patch.object(collecte_offres.requests, "get",
+                                  side_effect=[trop, ok]) as get:
+            r = collecte_offres._get("https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/1")
+        self.assertEqual((r.status_code, get.call_count), (200, 2))
+
     def test_site_lent_lu_avec_un_intervalle(self):
         ok = Reponse("https://www.apec.fr/x", "<html>ok</html>")
         ok.headers = {}
@@ -339,13 +352,89 @@ class TestRedirections(unittest.TestCase):
 
 class TestCollecte(Base):
     def test_liste_wttj(self):
-        cands, problemes = collecte_offres.releve_collectes()
+        cands, problemes, fichiers = collecte_offres.releve_collectes()
         self.assertEqual(len(cands), 4)              # pas la page des matchs
+        self.assertEqual([(n, k) for n, _, k in fichiers],
+                         [("2026-12-14 10h05 - WTTJ.md", 4)])
         self.assertEqual(cands[0]["url"], "https://www.welcometothejungle.com/fr/"
                          "companies/studio-data/jobs/product-owner-ia_paris")
         self.assertTrue(cands[0]["indice"].startswith("Product Owner IA | Studio Data"))
         self.assertEqual(len(problemes), 1)
         self.assertIn("Consultant AMOA", problemes[0])
+
+    def test_texte_copie_par_la_collecte(self):
+        # La tâche copie l'annonce sous sa ligne : Awen ne va pas la lire sur
+        # le site, qui bloque les robots.
+        hier = date.today() - timedelta(days=1)
+        corps = "Nous cherchons un PO pour notre outil de facturation. " * 8
+        (self.dossier / "Offres collectees" / "2026-12-15 20h00 - WTTJ.md").write_text(
+            "# Collecte WTTJ\n\n"
+            "- Product Owner Facturation | Fintech Douce | Paris | Publiée le {:%d/%m} | "
+            "https://www.welcometothejungle.com/fr/companies/fintech-douce/jobs/po-facturation_paris\n"
+            "  > {}\n  >\n  > Profil : 2 ans d'expérience.\n"
+            "- Product Owner Sans Texte | Autre | Paris | Publiée le {:%d/%m} | "
+            "https://www.welcometothejungle.com/fr/companies/autre/jobs/po_paris\n"
+            .format(hier, corps, hier), encoding="utf-8")
+        demandes = []
+        with mock.patch.object(collecte_offres, "_get",
+                               side_effect=lambda u, suivre=True: demandes.append(u) or faux_get(u)):
+            collecte_offres.collecter(avec_mails=False)
+        o = OffreCollectee.query.filter_by(intitule="Product Owner Facturation").one()
+        self.assertTrue(o.lue)
+        self.assertIn("2 ans d'expérience", o.texte)
+        self.assertEqual((o.entreprise, o.lieu, o.publiee_le), ("Fintech Douce", "Paris", hier))
+        self.assertEqual(o.etat, "a_juger")
+        self.assertNotIn(o.url, demandes)
+        autre = OffreCollectee.query.filter_by(intitule="Product Owner Sans Texte").one()
+        self.assertFalse(autre.lue)
+        self.assertIn(autre.url, demandes)
+
+    def test_un_fichier_ne_se_lit_qu_une_fois(self):
+        with mock.patch.object(job_matcher, "_appel",
+                               side_effect=lettres.LettreErreur("x")):
+            premier = job_matcher.trier("main")
+            second = job_matcher.trier("main")
+        self.assertIn("préférences du profil", premier.problemes)
+        self.assertEqual(second.problemes, "")
+        self.assertEqual(CollecteLue.query.count(), 1)
+
+    def test_mail_apec_regroupe(self):
+        # Cinq liens de suivi par offre (logo, intitulé, entreprise, contrat,
+        # lieu), qui mènent tous à la même annonce. La page de l'APEC refuse
+        # les robots : l'offre se décrit par les textes de ses liens.
+        def offre(n, titre, boite, contrat, lieu):
+            return "".join(
+                '<a href="https://neomarket.diffusion.apec.fr/r/?id={}{}">{}</a>'.format(n, i, t)
+                for i, t in enumerate(("<img alt=''>", titre, boite, contrat + "&nbsp;•", lieu)))
+        m = EmailMessage()
+        m["From"], m["Subject"] = "APEC <offres@diffusion.apec.fr>", "34 offres Apec"
+        m["Message-ID"], m["Date"] = "<apec-1@apec.fr>", "Tue, 15 Dec 2026 06:00:00 +0100"
+        m.set_content("Offres")
+        m.add_alternative("<html><body>{}<br>{}</body></html>".format(
+            offre(1, "Product Owner F/H", "WINSIDE TECHNOLOGY", "CDI", "Paris 09 - 75"),
+            offre(2, "Product Owner F/H", "Banque Rouge", "CDD", "Paris 08 - 75")),
+            subtype="html")
+        FausseBoite.mails = [m]
+
+        def get(url, suivre=True):
+            if "neomarket" in url:
+                r = Reponse(url, "", 302)
+                r.headers = {"location": "https://www.apec.fr/candidat/recherche-emploi.html"
+                             "/emploi/detail-offre/17998{}W".format(url[-2])}
+                return r
+            return Reponse(url, "<p>Please enable JS</p>", 403)
+
+        self.app.config.update(OFFRES_IMAP_USER="recherche@example.com",
+                               OFFRES_IMAP_PASSWORD="mot-de-passe-d-application")
+        with mock.patch.object(collecte_offres.imaplib, "IMAP4_SSL", FausseBoite), \
+                mock.patch.object(collecte_offres, "_get", side_effect=get):
+            collecte_offres.collecter()
+        offres = {o.entreprise: o for o in OffreCollectee.query.filter_by(source="mail")}
+        self.assertEqual(set(offres), {"WINSIDE TECHNOLOGY", "Banque Rouge"})
+        w = offres["WINSIDE TECHNOLOGY"]
+        self.assertEqual((w.intitule, w.lieu, w.etat), ("Product Owner F/H", "Paris 09 - 75", "a_juger"))
+        self.assertEqual(offres["Banque Rouge"].etat, "ecartee")
+        self.assertIn("CDD", offres["Banque Rouge"].motif)
 
     def test_collecte_sans_boite(self):
         r = collecte_offres.collecter()
@@ -384,6 +473,7 @@ class TestCollecte(Base):
             po = urls["https://www.linkedin.com/jobs/view/4123456789/"]
             self.assertFalse(po.lue)
             self.assertEqual(po.intitule, "Proxy Product Owner H/F")
+            self.assertEqual((po.entreprise, po.lieu), ("Wavestone", "Paris, Île-de-France"))
             self.assertEqual(MailOffres.query.count(), 1)
             # Le mail est noté : il ne se relit pas.
             self.assertEqual(collecte_offres.collecter()["mails"], 0)
@@ -442,6 +532,10 @@ class TestJugement(Base):
         n = job_matcher.appliquer([o], self.reponse([o])[0])
         self.assertEqual(n, 1)
         self.assertEqual(o.verdict, "considerer")
+        # Sur un intitulé, pas d'angle ni de question inventés.
+        self.assertEqual([o.details[k] for k in ("friction", "angle", "question", "cv")],
+                         ["", "", "", ""])
+        self.assertEqual(o.details["fit"], "Un PO qui construit ses POC.")
 
     def test_hors_volet_est_ecartee(self):
         o = OffreCollectee(url="https://x.example/1", intitule="Data Steward",
@@ -494,6 +588,40 @@ class TestJugement(Base):
         self.assertEqual([o.intitule for o in offres], ["AI Builder"])
 
 
+    def test_j_ai_postule(self):
+        a = OffreCollectee(url="https://www.hellowork.com/fr-fr/emplois/1.html",
+                           intitule="PO Retail", entreprise="Silkhom", etat="jugee",
+                           verdict="postuler", volet="po", score=66, lue=True,
+                           jugee_le=datetime.now())
+        b = OffreCollectee(url="https://www.apec.fr/candidat/recherche-emploi.html/emploi/"
+                           "detail-offre/2W", intitule="AI Builder", entreprise="Studio",
+                           etat="jugee", verdict="ecarter", volet="ia", score=30,
+                           jugee_le=datetime.now(), motif="« 5 ans » exigés.")
+        db.session.add_all([a, b])
+        db.session.commit()
+        job_matcher.donner_avis(a, "postule")
+        job_matcher.donner_avis(b, "postule")
+        self.assertEqual([o.intitule for j in job_matcher.selection() for o in j["offres"]], [])
+        self.assertEqual({o.intitule for o in job_matcher.candidatures()},
+                         {"PO Retail", "AI Builder"})
+        # Postuler à une offre écartée corrige le tri ; à une retenue, non.
+        l = job_matcher.lecons()
+        self.assertIn("AI Builder, Studio : tu l'avais écartée", l)
+        self.assertIn("assez bonne pour y postuler", l)
+        self.assertNotIn("PO Retail", l)
+        bilan = {b["site"]: b for b in job_matcher.bilan_sources()}
+        self.assertEqual((bilan["HelloWork"]["retenues"], bilan["HelloWork"]["postulees"]), (1, 1))
+        self.assertEqual(bilan["APEC"]["postulees"], 1)
+        # Un avis vide annule.
+        job_matcher.donner_avis(a, "")
+        self.assertEqual([o.intitule for j in job_matcher.selection() for o in j["offres"]],
+                         ["PO Retail"])
+
+    def test_declencheur(self):
+        self.assertEqual(job_matcher.declencheur_cli(datetime(2026, 12, 15, 12, 0, 2)), "midi")
+        self.assertEqual(job_matcher.declencheur_cli(datetime(2026, 12, 14, 21, 56)), "main")
+
+
 class TestPage(Base):
     def setUp(self):
         super().setUp()
@@ -531,6 +659,36 @@ class TestPage(Base):
         self.assertEqual(r.status_code, 302)
         page = self.client.get("/jobs/").get_data(as_text=True)
         self.assertNotIn('id="collectee-{}"'.format(self.o.id), page)
+
+    def test_a_ouvrir_sans_score_ni_angle(self):
+        n = OffreCollectee(
+            url="https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/9W",
+            source="mail", intitule="Consultant AMOA F/H", entreprise="CGILANUM",
+            lue=False, etat="jugee", verdict="considerer", volet="ppo", score=55,
+            jugee_le=datetime.now(),
+            analyse=json.dumps({"fit": "Vérifier le secteur et l'expérience demandée.",
+                                "grille": {"metier": "fort"}}))
+        db.session.add(n)
+        db.session.commit()
+        page = self.client.get("/jobs/").get_data(as_text=True)
+        bloc = page[page.index("À ouvrir"):]
+        self.assertIn("Consultant AMOA F/H", bloc)
+        self.assertIn("Vérifier le secteur", bloc)
+        self.assertNotIn('id="collectee-{}"'.format(n.id), page[:page.index("À ouvrir")])
+        self.assertNotIn(">55<", page)
+        self.assertIn(">84<", page)                  # la carte lue garde son score
+        self.assertIn("J'ai postulé", page)
+        self.assertIn("Ce que rapporte chaque site", page)
+
+    def test_postule_puis_annule(self):
+        self.client.post("/jobs/offres/{}/avis".format(self.o.id), data={"avis": "postule"})
+        page = self.client.get("/jobs/").get_data(as_text=True)
+        self.assertNotIn('id="collectee-{}"'.format(self.o.id), page)
+        self.assertIn("1 candidature", page)
+        self.assertIn("postulé le", page)
+        self.client.post("/jobs/offres/{}/avis".format(self.o.id), data={"avis": ""})
+        page = self.client.get("/jobs/").get_data(as_text=True)
+        self.assertIn('id="collectee-{}"'.format(self.o.id), page)
 
     def test_offre_proposee_pour_une_lettre(self):
         refs = {o["ref"]: o for o in lettres.offres_recentes()}

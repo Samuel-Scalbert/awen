@@ -57,8 +57,10 @@ sont dans « _Criteres du matching.md ».
   jamais des motifs d'écart : au plus une friction à nommer.
 - **Annonce non lue.** Une offre marquée `annonce="non lue"` n'a que son
   intitulé et quelques mots du mail ou de la liste. Juge sur ce que tu as,
-  au plus `considerer`, et dis dans le fit ce qu'il faut vérifier en
-  ouvrant l'annonce.
+  au plus `considerer` ; écarte-la si l'intitulé suffit à le dire. Le fit
+  tient alors en une phrase de 30 mots au plus : ce qu'il faut vérifier en
+  ouvrant l'annonce. `friction`, `angle`, `question` et `cv` restent vides :
+  sur un intitulé, ils seraient inventés.
 - **Ne cherche rien ailleurs.** Ce que dit l'annonce suffit.
 - **Ne survends jamais.** Chaque fit nomme ses forces et sa friction
   principale, et dit comment la défendre. Les formulations justes de la
@@ -102,4 +104,5 @@ la sélection sur son téléphone : **sois bref**, chaque mot doit servir.
 | `cv` | le titre à mettre en tête du CV ATS pour cette offre, repris de l'intitulé |
 | `motif` | pour une offre écartée, la raison en une phrase, avec sa citation ; vide sinon |
 
-Pour une offre écartée, `angle`, `question` et `cv` restent vides.
+Pour une offre écartée, `angle`, `question` et `cv` restent vides ; pour
+une annonce non lue, `friction` aussi.

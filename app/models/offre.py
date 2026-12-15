@@ -56,8 +56,9 @@ class OffreCollectee(db.Model):
     verdict = db.Column(db.String(12), default="")      # postuler, considerer, ecarter
     score = db.Column(db.Integer, default=0)
     analyse = db.Column(db.Text, default="{}")          # grille, fit, angle, question…
-    # L'avis de Samuel : « bonne » ou « pas_pour_moi », et pourquoi. Un avis
-    # contraire au verdict devient une leçon pour le tri suivant.
+    # L'avis de Samuel : « bonne », « pas_pour_moi » ou « postule » (il a
+    # envoyé sa candidature), et pourquoi. Un avis contraire au verdict
+    # devient une leçon pour le tri suivant.
     avis = db.Column(db.String(14), default="")
     avis_motif = db.Column(db.Text, default="")
     avis_le = db.Column(db.DateTime)
@@ -82,6 +83,20 @@ class MailOffres(db.Model):
     expediteur = db.Column(db.String(200), default="")
     sujet = db.Column(db.String(300), default="")
     nb_offres = db.Column(db.Integer, default=0)
+
+
+class CollecteLue(db.Model):
+    """Un fichier de la collecte Welcome to the Jungle déjà lu : ses offres
+    et ses lignes « Problème » ne remontent qu'une fois. Un fichier réécrit
+    (autre date de modification) se relit."""
+    __tablename__ = "collectes_lues"
+
+    id = db.Column(db.Integer, primary_key=True)
+    nom = db.Column(db.String(200), nullable=False)
+    modifie_le = db.Column(db.DateTime, nullable=False)
+    lu_le = db.Column(db.DateTime, default=datetime.now)
+    nb_offres = db.Column(db.Integer, default=0)
+    __table_args__ = (db.UniqueConstraint("nom", "modifie_le"),)
 
 
 class TriOffres(db.Model):
