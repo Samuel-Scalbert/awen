@@ -38,7 +38,7 @@ from difflib import SequenceMatcher
 from email import policy
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 from flask import current_app
@@ -50,7 +50,7 @@ from .rattrapage import REGISTRE, TEXTE_MAX, UA, _norm
 DOSSIER_COLLECTES = "Offres collectees"
 JOURS_MAILS = 7           # la boîte est relue sur ce recul
 JOURS_COLLECTES = 14      # les fichiers de collecte plus vieux sont ignorés
-LIENS_PAR_MAIL = 40       # au-delà, le reste du mail n'est que bas de page
+LIENS_PAR_MAIL = 150      # l'APEC met quatre ou cinq liens par offre
 FRAICHEUR_MAX = 30        # jours ; au-delà, l'offre est écartée sans Claude
 LECTEURS = 4              # pages lues en parallèle
 TIMEOUT = 15
@@ -59,8 +59,11 @@ TIMEOUT = 15
 # une vingtaine de pages lues d'affilée, sa protection CloudFront ne répond
 # plus qu'un « 202 challenge » vide, vu le 14/12/2026). Leurs pages se lisent
 # une à une, à ECART secondes d'intervalle ; au premier blocage, le site n'est
-# plus sollicité jusqu'au passage suivant.
-LENTS = ("welcometothejungle.com", "apec.fr", "indeed.com", "hellowork.com")
+# plus sollicité jusqu'au passage suivant. Seules les pages des sites
+# comptent : leurs serveurs de liens de suivi (emails.hellowork.com,
+# neomarket.diffusion.apec.fr) ne font que rediriger.
+LENTS = ("www.welcometothejungle.com", "www.apec.fr", "fr.indeed.com",
+         "www.hellowork.com")
 ECART = 2.0
 
 # --------------------------------------------------------------------------
@@ -86,6 +89,8 @@ _ANNONCES = [
      "https://candidat.francetravail.fr/offres/recherche/detail/{0}"),
     (re.compile(r"free-work\.com/(fr|en)/tech-it/([^/?#\s]+)/job-mission/([^/?#\s]+)"),
      "https://www.free-work.com/{0}/tech-it/{1}/job-mission/{2}"),
+    (re.compile(r"lesjeudis\.com/offers/([0-9a-f]{8}-[0-9a-f-]{27})"),
+     "https://lesjeudis.com/offers/{0}"),
 ]
 
 # Ce qui n'est jamais une annonce : pied de mail, réseaux, réglages, images.
@@ -127,7 +132,11 @@ def sans_suivi(url):
 
 
 def _texte(fragment):
-    t = html.unescape(re.sub(r"<[^>]+>", " ", fragment or ""))
+    # Un extrait coupé net peut finir au milieu d'une balise ou d'un
+    # commentaire : on retire ce reste avant les balises entières.
+    t = re.sub(r"<!--.*?(?:-->|$)", " ", fragment or "", flags=re.S)
+    t = re.sub(r"<[^>]*$", " ", t)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", t))
     return " ".join(t.split())
 
 
@@ -198,10 +207,10 @@ _bloques = set()                # sites lents qui ont bloqué pendant ce passage
 
 def _site_lent(url):
     hote = urlparse(url).netloc.lower()
-    return next((d for d in LENTS if hote == d or hote.endswith("." + d)), None)
+    return hote if hote in LENTS else None
 
 
-def _get(url):
+def _get(url, suivre=True):
     lent = _site_lent(url)
     if lent:
         # Le verrou est tenu pendant l'attente : les lecteurs d'un site lent
@@ -213,7 +222,7 @@ def _get(url):
             if attente > 0:
                 time.sleep(attente)
             _derniere[lent] = time.monotonic()
-    r = requests.get(url, timeout=TIMEOUT, allow_redirects=True, headers={
+    r = requests.get(url, timeout=TIMEOUT, allow_redirects=suivre, headers={
         "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"})
     if r.headers.get("x-amzn-waf-action") or (r.status_code == 202 and not r.text):
         if lent:
@@ -226,24 +235,32 @@ _REFRESH = re.compile(r"http-equiv=[\"']?refresh[\"']?[^>]*content=[\"'][^\"']*?
 
 
 def resoudre(url):
-    """Suit un lien de mail (souvent un traceur) jusqu'à la page.
+    """Suit un lien de mail (souvent un traceur) jusqu'à l'annonce.
 
-    Renvoie (lien de l'annonce, page) si c'est une annonce, (None, None) sinon.
+    Les redirections se suivent une à une : dès que l'adresse est celle d'une
+    annonce connue, on s'arrête sans charger la page, que lira `lire`.
+    Renvoie (lien de l'annonce, page ou None) si c'est une annonce,
+    (None, None) sinon.
     """
-    for _ in range(2):                      # une redirection par balise meta au plus
-        try:
-            r = _get(url)
-        except Bloque:
-            # Le lien d'une annonce connue se garde : elle sera jugée sur son
-            # intitulé.
-            canon = canonique(url)
-            return (canon, None) if canon else (None, None)
-        except requests.RequestException:
-            return None, None
-        canon = canonique(r.url)
-        page = r.text if r.ok else ""
+    for _ in range(8):                      # redirections, et balise meta
+        canon = canonique(url)
         if canon:
-            return canon, page or None
+            return canon, None
+        if _site_lent(url):
+            # On connaît la forme des annonces de ces sites : une autre page
+            # (article, recherche, compte) ne vaut pas d'être chargée.
+            return None, None
+        try:
+            r = _get(url, suivre=False)
+        except requests.RequestException:   # Bloque compris
+            return None, None
+        cible = (getattr(r, "headers", None) or {}).get("location")
+        if 300 <= r.status_code < 400 and cible:
+            url = urljoin(r.url, cible)
+            continue
+        page = r.text if r.ok else ""
+        if canonique(r.url):
+            return canonique(r.url), page or None
         if page and rattrapage._jobposting(page):
             return sans_suivi(r.url), page
         m = _REFRESH.search(page[:5000])

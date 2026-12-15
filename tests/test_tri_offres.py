@@ -81,7 +81,7 @@ class Reponse:
             raise collecte_offres.requests.HTTPError(str(self.status_code))
 
 
-def faux_get(url):
+def faux_get(url, suivre=True):
     hier = (date.today() - timedelta(days=1)).isoformat()
     if "product-owner-ia" in url:
         return Reponse(url, PAGE_WTTJ % hier)
@@ -271,7 +271,7 @@ class TestSitesLents(unittest.TestCase):
             with self.assertRaises(collecte_offres.Bloque):
                 collecte_offres._get(url)
         self.assertEqual(get.call_count, 1)
-        # Un lien d'annonce connu se garde malgré le blocage.
+        # Un lien d'annonce connu se garde sans même être demandé.
         self.assertEqual(collecte_offres.resoudre(url),
                          (collecte_offres.canonique(url), None))
 
@@ -284,6 +284,40 @@ class TestSitesLents(unittest.TestCase):
             for _ in range(3):
                 collecte_offres._get("https://www.apec.fr/candidat/offre/1")
             self.assertGreaterEqual(collecte_offres.time.monotonic() - debut, 0.39)
+
+
+class TestRedirections(unittest.TestCase):
+    def test_traceur_suivi_sans_charger_l_annonce(self):
+        # L'APEC passe par neomarket.diffusion.apec.fr : on suit la
+        # redirection et on s'arrête sur l'adresse de l'annonce.
+        saut = Reponse("https://neomarket.diffusion.apec.fr/r/?id=1", "", 302)
+        saut.headers = {"location": "https://www.apec.fr/candidat/recherche-emploi"
+                        ".html/emploi/detail-offre/179688667W?xtor=EPR"}
+        with mock.patch.object(collecte_offres, "_get", return_value=saut) as get:
+            u, page = collecte_offres.resoudre("https://neomarket.diffusion.apec.fr/r/?id=1")
+        self.assertEqual(u, "https://www.apec.fr/candidat/recherche-emploi.html/emploi/"
+                            "detail-offre/179688667W")
+        self.assertIsNone(page)
+        self.assertEqual(get.call_count, 1)
+        self.assertIsNone(collecte_offres._site_lent("https://neomarket.diffusion.apec.fr/r/"))
+
+    def test_page_d_un_site_connu_qui_n_est_pas_une_annonce(self):
+        saut = Reponse("https://emails.hellowork.com/clic/1", "", 302)
+        saut.headers = {"location": "https://www.hellowork.com/fr-fr/conseils/cv.html"}
+        with mock.patch.object(collecte_offres, "_get", return_value=saut) as get:
+            self.assertEqual(collecte_offres.resoudre("https://emails.hellowork.com/clic/1"),
+                             (None, None))
+        self.assertEqual(get.call_count, 1)
+
+    def test_lien_les_jeudis(self):
+        self.assertEqual(
+            collecte_offres.canonique("https://lesjeudis.com/offers/"
+                                      "dd13aa22-1f08-49ee-a618-2922ea32016a?utm_source=alerte"),
+            "https://lesjeudis.com/offers/dd13aa22-1f08-49ee-a618-2922ea32016a")
+
+    def test_indice_sans_balise_coupee(self):
+        self.assertEqual(collecte_offres._texte(
+            'Product Owner</a></td><td class="pb-0" style="-webkit-text'), "Product Owner")
 
 
 class TestCollecte(Base):
