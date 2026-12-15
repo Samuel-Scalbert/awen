@@ -275,6 +275,23 @@ class TestSitesLents(unittest.TestCase):
         self.assertEqual(collecte_offres.resoudre(url),
                          (collecte_offres.canonique(url), None))
 
+    def test_blocage_datadome_apec(self):
+        # 15/12/2026 : l'APEC répond 403 avec la page de DataDome à toutes
+        # les demandes ; le tri doit le dire au lieu de juger en silence.
+        defi = Reponse("https://www.apec.fr/x",
+                       "<p>Please enable JS</p><script>var dd={'host':"
+                       "'geo.captcha-delivery.com'}</script>", 403)
+        defi.headers = {}
+        url = "https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/1W"
+        with mock.patch.object(collecte_offres, "ECART", 0), \
+                mock.patch.object(collecte_offres.requests, "get",
+                                  return_value=defi) as get:
+            for _ in range(2):
+                with self.assertRaises(collecte_offres.Bloque):
+                    collecte_offres._get(url)
+        self.assertEqual(get.call_count, 1)
+        self.assertIn("www.apec.fr", collecte_offres._bloques)
+
     def test_site_lent_lu_avec_un_intervalle(self):
         ok = Reponse("https://www.apec.fr/x", "<html>ok</html>")
         ok.headers = {}

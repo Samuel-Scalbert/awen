@@ -224,11 +224,21 @@ def _get(url, suivre=True):
             _derniere[lent] = time.monotonic()
     r = requests.get(url, timeout=TIMEOUT, allow_redirects=suivre, headers={
         "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"})
-    if r.headers.get("x-amzn-waf-action") or (r.status_code == 202 and not r.text):
+    if _barrage(r):
         if lent:
             _bloques.add(lent)
         raise Bloque(lent or urlparse(url).netloc)
     return r
+
+
+def _barrage(r):
+    """Vrai si la page est le défi d'une protection anti-robots : AWS WAF
+    (Welcome to the Jungle) ou DataDome (APEC), qui ne rendent pas l'annonce."""
+    if r.headers.get("x-amzn-waf-action") or (r.status_code == 202 and not r.text):
+        return True
+    return r.status_code == 403 and (
+        "x-datadome" in {k.lower() for k in (r.headers or {})}
+        or "captcha-delivery.com" in (r.text or "")[:3000])
 
 
 _REFRESH = re.compile(r"http-equiv=[\"']?refresh[\"']?[^>]*content=[\"'][^\"']*?url=([^\"'>]+)", re.I)
