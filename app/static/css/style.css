@@ -80,7 +80,7 @@ body {
   /* Halo menthe très discret en haut de page : donne de la profondeur au
      fond plat sans introduire de nouvelle couleur. */
   background-image:
-    radial-gradient(60rem 24rem at 50% -8rem, rgba(110, 231, 183, .07), transparent 70%);
+    radial-gradient(60rem 24rem at 50% -8rem, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
@@ -138,7 +138,7 @@ pre {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(15, 17, 21, .82);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
@@ -211,7 +211,7 @@ main {
   grid-auto-columns: minmax(0, 1fr);
   gap: 2px;
   padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom));
-  background: rgba(26, 30, 38, .93);
+  background: color-mix(in srgb, var(--card) 93%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
@@ -464,7 +464,7 @@ thead th {
   white-space: nowrap;
 }
 tbody tr:last-child td { border-bottom: none; }
-tbody tr:hover td { background: rgba(255, 255, 255, .02); }
+tbody tr:hover td { background: color-mix(in srgb, var(--text) 2%, transparent); }
 
 /* ---------- Accordéons (details/summary) --------------------------------- */
 
@@ -1105,7 +1105,7 @@ form.cancel { justify-content: flex-start; }
   justify-content: center;
   gap: var(--s-4);
   padding: .7rem var(--s-4);
-  background: rgba(26, 30, 38, .97);
+  background: color-mix(in srgb, var(--card) 97%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--accent-ring);
@@ -1379,7 +1379,7 @@ form.cancel { justify-content: flex-start; }
 }
 .badge.event.more { text-align: center; color: var(--muted); }
 /* Un jour d'entraînement se repère d'un coup d'œil, même sans lire */
-.cal td:has(.badge.done) { background: rgba(110, 231, 183, .07); }
+.cal td:has(.badge.done) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 .legend {
   display: flex;
@@ -3089,3 +3089,87 @@ button.ghost {
 .conseils { padding-left: 1.3rem; line-height: 1.6; }
 .conseils li { margin-bottom: .6rem; }
 @media (max-width: 44rem) { .pesee { grid-template-columns: minmax(0, 1fr); } }
+
+/* ==========================================================================
+   Couleurs au choix (page /couleurs/, app/services/couleurs.py)
+   Chaque palette redéfinit les variables du :root ; ce qui suit règle les
+   deux palettes claires et la page de choix.
+   ========================================================================== */
+
+/* Sur fond clair, les ombres s'allègent et les teintes fixes (familles de
+   rôles, sites d'offres, volets) foncent pour rester lisibles. */
+html[data-schema="clair"] {
+  --shadow-1: 0 1px 2px rgba(40, 32, 24, .08);
+  --shadow-2: 0 6px 18px -10px rgba(40, 32, 24, .25);
+  --shadow-3: 0 16px 36px -18px rgba(40, 32, 24, .32);
+  --fam-c: #6a52c7;
+  --fam-e: #b0407a;
+  --fam-f: #23806d;
+  --p-seance: #23805f;
+  --p-coach: #6a4bd6;
+  --p-baisse: #b8560f;
+  --vol: #b8501f;
+  --free: #6a52c7;
+}
+html[data-schema="clair"] .jw-chip.site { color: color-mix(in srgb, var(--site) 50%, #000); }
+html[data-schema="clair"] .objectif-propose button { color: #fff; }
+html[data-schema="clair"] .btn.vol,
+html[data-schema="clair"] .btn.free { color: #fff; }
+/* Le cyan de Jarvis est fait pour la nuit ; sur fond clair il prend le bleu
+   de la palette. */
+html[data-schema="clair"] .jarvis-link { color: var(--info) !important; }
+
+.couleurs-phrase { margin: -.4rem 0 var(--s-4); }
+.couleurs-grille {
+  list-style: none;
+  margin: 0 0 var(--s-6);
+  padding: 0;
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+.couleurs-grille form { margin: 0; height: 100%; }
+/* Le bouton entier est la tuile : il porte les couleurs de sa palette. */
+.couleurs-tuile {
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  gap: .35rem;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+.couleurs-tuile:hover { filter: none; border-color: var(--accent); }
+.couleurs-tuile.choisie { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.couleurs-apercu { display: grid; gap: .5rem; margin-bottom: .3rem; }
+.couleurs-carte {
+  display: grid;
+  gap: .15rem;
+  padding: .7rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--card);
+}
+.couleurs-carte b { font-size: 1.05rem; }
+.couleurs-carte i { font-style: normal; color: var(--muted); font-size: .85rem; }
+.couleurs-cta {
+  justify-self: start;
+  margin-top: .45rem;
+  padding: .25rem .65rem;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.couleurs-nuancier { display: flex; height: .55rem; border-radius: var(--r-pill); overflow: hidden; }
+.couleurs-nuancier span { flex: 1; }
+.couleurs-nom { font-weight: 650; }
+.couleurs-vibe { color: var(--muted); font-size: .85rem; line-height: 1.4; }

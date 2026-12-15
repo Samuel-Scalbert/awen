@@ -36,6 +36,7 @@ Ne pas recopier le script dans un projet.
 - Assistant vocal : `docs/jarvis.md`
 - Nutrition et seances : `docs/plan-nutrition-prise-de-masse.md`, `docs/programme-ppl-3-seances.md`
 - Deploiement : `scripts/deploy.sh`
+- Couleurs au choix et labo des themes : `docs/themes.md`
 - Le README (21 ko) couvre lettres de motivation, prospection, agenda Google, bilan du dimanche
 
 ## Fin de session

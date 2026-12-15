@@ -1,5 +1,5 @@
 """Factory de l'application Awen."""
-from flask import Flask
+from flask import Flask, request
 from dotenv import load_dotenv
 
 from .config import Config
@@ -41,6 +41,7 @@ def create_app(config_class=Config):
     from .routes.dictee import bp as dictee_bp
     from .routes.dev import bp as dev_bp
     from .routes.projets import bp as projets_bp
+    from .routes.couleurs import bp as couleurs_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(workout_bp)
@@ -54,6 +55,17 @@ def create_app(config_class=Config):
     app.register_blueprint(dictee_bp)
     app.register_blueprint(dev_bp)
     app.register_blueprint(projets_bp)
+    app.register_blueprint(couleurs_bp)
+
+    # Les couleurs choisies sur cet appareil (cookie), pour base.html.
+    from .services import couleurs
+
+    @app.context_processor
+    def couleurs_courantes():
+        cle = couleurs.courante(request)
+        return {"couleurs": couleurs.PALETTES[cle] | {"cle": cle},
+                "couleurs_style": couleurs.style(cle),
+                "palettes": couleurs.PALETTES}
 
     # flask --app run coach-hebdo : le bilan du dimanche, lancé par le timer.
     from .services.coach_hebdo import commande as coach_hebdo

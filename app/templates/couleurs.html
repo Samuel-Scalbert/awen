@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Couleurs · Awen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>Couleurs</h2>
+  <p class="sub">Seules les couleurs changent : pages, textes et chiffres restent
+    les mêmes. Le choix vaut pour cet appareil.</p>
+</div>
+
+{% for famille, titre, phrase in [
+  ("Awen", None, None),
+  ("palette", "Palettes d'éditeurs", "Six thèmes de code parmi les plus téléchargés."),
+  ("esthétique", "Esthétiques", "Quatre ambiances nées sur les réseaux.")] %}
+{% if titre %}
+<h3 class="section-title">{{ titre }}</h3>
+<p class="muted couleurs-phrase">{{ phrase }}</p>
+{% endif %}
+<ul class="couleurs-grille">
+  {% for cle, p in palettes.items() if p.famille == famille %}
+  {% set v = p.variables %}
+  <li>
+    <form method="post" action="{{ url_for('couleurs.choisir', cle=cle) }}">
+      {# La tuile porte les couleurs de sa palette : on voit le résultat
+         avant de le choisir. #}
+      <button type="submit" class="couleurs-tuile{{ ' choisie' if cle == couleurs.cle }}"
+              style="{% for k, c in v.items() %}{{ k }}:{{ c }};{% endfor %}"
+              {% if cle == couleurs.cle %}aria-current="true"{% endif %}>
+        <span class="couleurs-apercu" aria-hidden="true">
+          <span class="couleurs-carte">
+            <b>Pull</b>
+            <i>Dos, biceps, avant-bras</i>
+            <span class="couleurs-cta">Commencer</span>
+          </span>
+          <span class="couleurs-nuancier">
+            {% for k in ['--accent', '--info', '--warn', '--danger'] %}<span style="background: {{ v[k] }}"></span>{% endfor %}
+          </span>
+        </span>
+        <span class="couleurs-nom">{{ p.nom }}{% if cle == couleurs.cle %} · utilisée{% endif %}</span>
+        <span class="couleurs-vibe">{{ p.vibe }}</span>
+      </button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+{% endblock %}
