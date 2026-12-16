@@ -246,8 +246,29 @@ def expediteur_par_defaut():
     return bloc if "[" not in bloc else ""
 
 
-def date_du_jour(jour=None):
+LANGUES = {"fr": "Français", "en": "English"}
+OBJET = {"fr": "Objet : ", "en": "Subject: "}
+SALUTATION = {"fr": "Madame, Monsieur,", "en": "Dear Hiring Manager,"}
+_MOIS_EN = ("January", "February", "March", "April", "May", "June", "July",
+            "August", "September", "October", "November", "December")
+
+
+def langue(code):
+    return code if code in LANGUES else "fr"
+
+
+def objet(lettre):
+    return OBJET[langue(lettre.langue)]
+
+
+def salutation(lettre):
+    return lettre.salutation or SALUTATION[langue(lettre.langue)]
+
+
+def date_du_jour(jour=None, code="fr"):
     jour = jour or date.today()
+    if code == "en":
+        return "Paris, {} {} {}".format(jour.day, _MOIS_EN[jour.month - 1], jour.year)
     return "{:%d/%m/%Y} - Paris".format(jour)
 
 
@@ -344,8 +365,14 @@ DEMANDE = """<offre{ref}>
 <priorites_de_samuel>
 {priorites}
 </priorites_de_samuel>
-{lecons}{corrections}
+{lecons}{corrections}{langue}
 Écris la lettre pour cette offre. Les priorités de Samuel passent avant tes propres choix : chacune doit se retrouver explicitement dans la lettre. Si l'offre ne donne aucun élément concret sur l'entreprise, prends le plus précis qu'elle contienne et signale-le dans les notes."""
+
+
+EN_ANGLAIS = """
+<langue>anglais</langue>
+Cette lettre s'écrit en anglais : suis la section « En anglais » de tes consignes.
+"""
 
 
 def consignes():
@@ -408,7 +435,8 @@ def _demande(lettre):
         ref=' ref="{}"'.format(escape(lettre.offre_ref)) if lettre.offre_ref else "",
         offre=lettre.offre.strip() or "(pas de texte d'offre)",
         priorites=lettre.priorites.strip() or "(aucune)",
-        lecons=bloc_lecons, corrections=bloc_corr)
+        lecons=bloc_lecons, corrections=bloc_corr,
+        langue=EN_ANGLAIS if langue(lettre.langue) == "en" else "")
 
 
 # --------------------------------------------------------------------------
@@ -642,7 +670,7 @@ def generer(lettre_id):
     lettre.destinataire = "\n".join(_net(l) for l in data.get("destinataire", [])
                                     if l.strip())
     lettre.objet = _net(data.get("objet", ""))
-    lettre.salutation = _net(data.get("salutation", "")) or "Madame, Monsieur,"
+    lettre.salutation = _net(data.get("salutation", "")) or SALUTATION[langue(lettre.langue)]
     lettre.corps = "\n\n".join(paragraphes)
     lettre.notes = data.get("notes", "").strip()
     lettre.brouillon = json.dumps({
@@ -675,12 +703,12 @@ def _texte_brouillon(lettre):
         return ""
     if not b:
         return ""
-    return "\n\n".join(x for x in (b.get("destinataire", ""), "Objet : " + b.get("objet", ""),
+    return "\n\n".join(x for x in (b.get("destinataire", ""), objet(lettre) + b.get("objet", ""),
                                    b.get("salutation", ""), b.get("corps", "")) if x)
 
 
 def _texte_final(lettre):
-    return "\n\n".join(x for x in (lettre.destinataire, "Objet : " + lettre.objet,
+    return "\n\n".join(x for x in (lettre.destinataire, objet(lettre) + lettre.objet,
                                    lettre.salutation, lettre.corps) if x)
 
 
@@ -708,6 +736,9 @@ def etudier(lettre_id):
         return
     apres = _texte_final(lettre)
     connues = "\n".join("- " + l.texte for l in _lecons_actives()) or "(aucune)"
+    if langue(lettre.langue) == "en":
+        connues += ("\n\nCette lettre est en anglais : une règle qui ne vaut "
+                    "que pour l'anglais commence par « En anglais : ».")
     demande = ("<regles_deja_connues>\n{}\n</regles_deja_connues>\n\n"
                "<ecrite_par_l_assistant>\n{}\n</ecrite_par_l_assistant>\n\n"
                "<corrigee_par_samuel>\n{}\n</corrigee_par_samuel>").format(
@@ -809,7 +840,8 @@ def _p(texte):
 
 def nom_fichier(lettre):
     nom = re.sub(r'[\\/:*?"<>|]+', " ", lettre.entreprise or "Candidature")
-    return "{} - Lettre de motivation.pdf".format(" ".join(nom.split()))
+    fin = "Cover letter" if langue(lettre.langue) == "en" else "Lettre de motivation"
+    return "{} - {}.pdf".format(" ".join(nom.split()), fin)
 
 
 def nom_markdown(lettre):
@@ -831,8 +863,8 @@ def markdown(lettre, jour=None):
              "\n".join(exp),
              lettre.date_ligne,
              lettre.destinataire.strip(),
-             "Objet : {}".format(lettre.objet),
-             lettre.salutation or "Madame, Monsieur,",
+             objet(lettre) + lettre.objet,
+             salutation(lettre),
              lettre.corps.strip(),
              exp[0] if exp else ""]
     return "\n\n".join(b for b in blocs if b) + "\n"
@@ -860,14 +892,14 @@ def _histoire(lettre, interligne, apres):
         if i == len(exp) - 1:
             style = ParagraphStyle("exp_fin", parent=style, spaceAfter=10)
         story.append(Paragraph(_p(l), style))
-    story.append(Paragraph(_p(lettre.date_ligne or date_du_jour()), droite))
+    story.append(Paragraph(_p(lettre.date_ligne or date_du_jour(code=langue(lettre.langue))), droite))
     dest = [l for l in lettre.destinataire.splitlines() if l.strip()]
     for i, l in enumerate(dest):
         story.append(Paragraph(_p(l), ParagraphStyle(
             "dest", parent=base, spaceAfter=10 if i == len(dest) - 1 else 0)))
-    story.append(Paragraph(_p("Objet : " + lettre.objet),
+    story.append(Paragraph(_p(objet(lettre) + lettre.objet),
                            ParagraphStyle("objet", parent=gras, spaceAfter=12)))
-    story.append(Paragraph(_p(lettre.salutation or "Madame, Monsieur,"),
+    story.append(Paragraph(_p(salutation(lettre)),
                            ParagraphStyle("salut", parent=base, spaceAfter=10)))
     for para in re.split(r"\n\s*\n", lettre.corps.strip()):
         if para.strip():

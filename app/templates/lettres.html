@@ -21,6 +21,7 @@
       </a>
       <span class="lt-meta">
         {{ l.created_at.strftime('%d/%m') }}
+        {% if l.langue == 'en' %}<span class="lt-badge">EN</span>{% endif %}
         {% if l.etat == 'generation' %}<span class="lt-badge run">en cours</span>
         {% elif l.etat == 'erreur' %}<span class="lt-badge err">erreur</span>
         {% elif l.exportee_le %}<span class="lt-badge ok">PDF {{ l.exportee_le.strftime('%d/%m') }}</span>
@@ -79,6 +80,11 @@
       <textarea name="priorites" rows="3"
                 placeholder="Ex. : citer le projet SOFTware-Viz, parler de leur levée de fonds, insister sur le télétravail partiel."></textarea>
     </label>
+    <fieldset class="lt-langue">
+      <legend>Langue de la lettre</legend>
+      <label><input type="radio" name="langue" value="fr" checked> 🇫🇷 Français</label>
+      <label><input type="radio" name="langue" value="en"> 🇬🇧 English</label>
+    </fieldset>
     <button class="cta" type="submit" {% if not moteur %}disabled{% endif %}>✍️ Générer avec Claude</button>
   </form>
 </section>

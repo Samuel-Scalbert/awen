@@ -30,6 +30,8 @@ class CoverLetter(db.Model):
     offre = db.Column(db.Text, default="")
     offre_ref = db.Column(db.String(80), default="")
     priorites = db.Column(db.Text, default="")
+    # fr ou en : la langue de la lettre, et celle des libellés du PDF.
+    langue = db.Column(db.String(2), default="fr")
 
     # attente, generation, prete, erreur
     etat = db.Column(db.String(12), default="attente")

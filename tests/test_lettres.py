@@ -516,6 +516,30 @@ class LettresTest(unittest.TestCase):
                          data={"action": "supprimer"})
         self.assertIsNone(db.session.get(LetterLesson, lecon.id))
 
+    def test_lettre_en_anglais(self):
+        self.claude.reponses.append(reponse(dict(
+            LETTRE, objet="Application for the Product Owner Core position",
+            salutation="")))
+        r = self.client.post("/jobs/lettres/nouvelle", data={
+            "offre": "Yavin is hiring a Product Owner.", "langue": "en"})
+        l = db.session.get(CoverLetter, int(r.headers["Location"].rsplit("/", 1)[-1]))
+        self.assertEqual((l.langue, l.etat), ("en", "prete"), l.erreur)
+        self.assertIn("<langue>anglais</langue>", str(self.claude.appels[0]["messages"]))
+        self.assertTrue(l.date_ligne.startswith("Paris, "))
+        self.assertEqual(l.salutation, "Dear Hiring Manager,")
+        self.assertIn("Subject: Application", lettres.markdown(l))
+        self.assertEqual(lettres.nom_fichier(l), "Yavin - Cover letter.pdf")
+        page = self.client.get("/jobs/lettres/{}".format(l.id)).get_data(as_text=True)
+        self.assertIn("<span>Subject</span>", page)
+        # Une version en français de la même offre, depuis l'éditeur.
+        self.claude.reponses.append(reponse(LETTRE))
+        r = self.client.post("/jobs/lettres/{}/regenerer".format(l.id),
+                             data={"priorites": "", "langue": "fr"})
+        fr = db.session.get(CoverLetter, int(r.headers["Location"].rsplit("/", 1)[-1]))
+        self.assertEqual(fr.langue, "fr")
+        self.assertNotIn("<langue>", str(self.claude.appels[1]["messages"]))
+        self.assertIn("Objet : ", lettres.markdown(fr))
+
     def test_regenerer_garde_l_ancienne(self):
         l = self._ecrire()
         self.claude.reponses.append(reponse(dict(LETTRE, objet="Autre objet")))

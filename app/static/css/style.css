@@ -2433,6 +2433,15 @@ button.ghost {
 }
 .lt-new h3, .lt-section h3 { margin: 0 0 var(--s-3); font-size: 1.05rem; }
 .lt-form { margin-bottom: var(--s-3); }
+/* Français ou anglais : deux pastilles, la langue choisie en couleur. */
+.lt-langue { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center;
+  margin: 0 0 var(--s-3); padding: 0; border: 0; }
+.lt-langue legend { float: left; margin-right: var(--s-2); font-size: .78rem; font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.lt-langue label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer;
+  padding: .35rem .8rem; border: 1px solid var(--border); border-radius: 999px; }
+.lt-langue input { accent-color: var(--accent); margin: 0; }
+.lt-langue label:has(input:checked) { border-color: var(--accent); color: var(--accent); }
 .lt-form em, .lt-field em { font-style: normal; color: var(--muted); font-weight: 400; }
 .lt-warn {
   margin: 0 0 var(--s-3);

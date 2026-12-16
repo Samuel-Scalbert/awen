@@ -208,6 +208,12 @@ et télécharger le PDF* rend une page A4 sans aucune métadonnée, nommée
 `{Entreprise} - Lettre de motivation.pdf`. Elle se télécharge aussi en `.md`,
 au format des lettres du dossier, pour la ranger dans le projet.
 
+La lettre s'écrit en français ou en anglais, au choix dans le formulaire.
+En anglais, le skill suit sa section « En anglais », et le PDF passe en
+*Subject:*, *Dear Hiring Manager,*, date à l'anglaise, nommé
+`{Entreprise} - Cover letter.pdf`. *Nouvelle version* dans l'éditeur refait
+la même offre dans l'autre langue.
+
 Claude ne lit que le projet *Recherche de CDI* : les règles de la section 8
 des instructions de la veille, le modèle, la fiche profil, le CV ATS, et pour
 le ton deux lettres qui ont obtenu un entretien (d'après le suivi des

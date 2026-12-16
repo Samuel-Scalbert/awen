@@ -145,12 +145,13 @@ def _champs(lettre):
     }
 
 
-def _nouvelle(offre, offre_ref, priorites, entreprise="", poste=""):
+def _nouvelle(offre, offre_ref, priorites, entreprise="", poste="", langue="fr"):
+    langue = lettres_svc.langue(langue)
     lettre = CoverLetter(
         offre=offre, offre_ref=offre_ref, priorites=priorites,
-        entreprise=entreprise, poste=poste, etat="generation",
+        entreprise=entreprise, poste=poste, etat="generation", langue=langue,
         expediteur=lettres_svc.expediteur_par_defaut(),
-        date_ligne=lettres_svc.date_du_jour())
+        date_ligne=lettres_svc.date_du_jour(code=langue))
     db.session.add(lettre)
     db.session.commit()
     lettres_svc.lancer(lettres_svc.generer, lettre.id)
@@ -173,7 +174,8 @@ def letter_new():
             entreprise, poste = o["entreprise"], o["poste"]
     if not texte:
         return redirect(url_for("jobs.letters"))
-    lettre = _nouvelle(texte, ref, priorites, entreprise, poste)
+    lettre = _nouvelle(texte, ref, priorites, entreprise, poste,
+                       request.form.get("langue", "fr"))
     return redirect(url_for("jobs.letter_edit", lettre_id=lettre.id))
 
 
@@ -224,7 +226,8 @@ def letter_regenerate(lettre_id):
     ancienne = db.session.get(CoverLetter, lettre_id) or abort(404)
     priorites = request.form.get("priorites", ancienne.priorites).strip()
     lettre = _nouvelle(ancienne.offre, ancienne.offre_ref, priorites,
-                       ancienne.entreprise, ancienne.poste)
+                       ancienne.entreprise, ancienne.poste,
+                       request.form.get("langue", ancienne.langue or "fr"))
     return redirect(url_for("jobs.letter_edit", lettre_id=lettre.id))
 
 

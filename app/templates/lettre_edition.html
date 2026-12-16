@@ -32,12 +32,12 @@
       </div>
       <label class="lt-field"><span>Destinataire</span>
         <textarea name="destinataire" rows="3">{{ lettre.destinataire }}</textarea></label>
-      <label class="lt-field lt-objet"><span>Objet</span>
+      <label class="lt-field lt-objet"><span>{{ 'Subject' if lettre.langue == 'en' else 'Objet' }}</span>
         <textarea name="objet" rows="2" enterkeyhint="next">{{ lettre.objet }}</textarea></label>
       <label class="lt-field"><span>Salutation</span>
         <input name="salutation" value="{{ lettre.salutation }}"></label>
       <label class="lt-field lt-body"><span>Lettre <em>(un paragraphe par bloc, séparés par une ligne vide)</em></span>
-        <textarea name="corps" id="lt-corps" rows="18" spellcheck="true" lang="fr">{{ lettre.corps }}</textarea></label>
+        <textarea name="corps" id="lt-corps" rows="18" spellcheck="true" lang="{{ 'en' if lettre.langue == 'en' else 'fr' }}">{{ lettre.corps }}</textarea></label>
       <label class="lt-field"><span>Entreprise <em>(nom du fichier PDF)</em></span>
         <input name="entreprise" value="{{ lettre.entreprise }}"></label>
     </form>
@@ -63,6 +63,11 @@
         <form method="post" action="{{ url_for('jobs.letter_regenerate', lettre_id=lettre.id) }}">
           <label class="field field-wide"><span>Priorités</span>
             <textarea name="priorites" rows="3">{{ lettre.priorites }}</textarea></label>
+          <fieldset class="lt-langue">
+            <legend>Langue</legend>
+            <label><input type="radio" name="langue" value="fr" {% if lettre.langue != 'en' %}checked{% endif %}> 🇫🇷 Français</label>
+            <label><input type="radio" name="langue" value="en" {% if lettre.langue == 'en' %}checked{% endif %}> 🇬🇧 English</label>
+          </fieldset>
           <button class="btn small" type="submit">↻ Nouvelle version</button>
         </form>
         <p class="muted lt-small">La lettre actuelle reste dans l'historique avec tes corrections.

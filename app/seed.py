@@ -261,6 +261,17 @@ def ensure_set_rir():
         db.session.commit()
 
 
+def ensure_lettre_langue():
+    """Migration douce (16/12/2026) : les lettres en anglais. Les lettres
+    déjà écrites l'ont toutes été en français."""
+    cols = [row[1] for row in
+            db.session.execute(sqltext("PRAGMA table_info(cover_letters)"))]
+    if cols and "langue" not in cols:
+        db.session.execute(sqltext(
+            "ALTER TABLE cover_letters ADD COLUMN langue VARCHAR(2) DEFAULT 'fr'"))
+        db.session.commit()
+
+
 def ensure_levees_petites_equipes():
     """Migration douce (25/11/2026) : la source BODACC et les réglages de
     collecte. Les levées déjà enregistrées viennent toutes de Maddyness."""
