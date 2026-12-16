@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Awen">
   <title>{% block title %}Awen{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🌀</text></svg>">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo/awen-64.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/logo/awen-192.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {{ couleurs_style }}
 </head>
@@ -17,9 +18,11 @@
   <header class="app-header">
     <div class="bar">
       <a class="brand" href="{{ url_for('main.index') }}">
-        {# Le cadre reste fixe, seule la spirale tourne : c'est ce qui
-           distingue un logo vivant d'un bouton qui tremble. #}
-        <span class="glyph"><i class="spin">🌀</i></span> Awen
+        {# Le symbole reste fixe, seul l'anneau de points tourne : c'est ce
+           qui distingue un logo vivant d'un bouton qui tremble. #}
+        <span class="glyph"><img class="spin" alt=""
+            src="{{ url_for('static', filename='img/logo/awen-anneau.png') }}"><img
+            alt="" src="{{ url_for('static', filename='img/logo/awen-fixe.png') }}"></span> Awen
       </a>
       <nav class="nav-desktop">
         <a href="{{ url_for('workout.list_workouts') }}"

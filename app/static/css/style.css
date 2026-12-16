@@ -164,15 +164,17 @@ pre {
   text-decoration: none;
 }
 .brand:hover { text-decoration: none; }
+/* Le logo porte son propre cadre : deux calques superposés, l'anneau de
+ * points (qui tourne) sous le symbole immobile. */
 .brand .glyph {
   display: grid;
-  place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: var(--r-sm);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-ring);
-  font-size: .95rem;
+  width: 2.1rem;
+  height: 2.1rem;
+}
+.brand .glyph img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
 }
 
 /* Nav desktop — masquée sur mobile au profit de la barre d'onglets basse */
@@ -2285,14 +2287,12 @@ button.ghost {
  * remarque en passant. Une rotation rapide serait un sablier, donc une
  * attente, donc une inquiétude.
  *
- * Seule la spirale tourne ; son cadre arrondi reste immobile. Faire pivoter
- * le carré donnerait un bouton qui tremble, pas un logo vivant.
+ * Seul l'anneau de points tourne ; le symbole et son cadre arrondi restent
+ * immobiles. Faire pivoter le carré donnerait un bouton qui tremble, pas un
+ * logo vivant.
  */
 .brand .glyph .spin {
-  display: block;
-  font-style: normal;          /* c'est un <i> pour la brièveté, pas de l'italique */
-  line-height: 1;
-  animation: awen-spin 12s linear infinite;
+  animation: awen-spin 30s linear infinite;
 }
 @keyframes awen-spin {
   from { transform: rotate(0deg); }
@@ -2536,6 +2536,11 @@ button.ghost {
   font-size: .9rem;
 }
 .dk-head a { color: var(--muted-strong); }
+.dk-head .logo {
+  width: 1.3rem;
+  height: 1.3rem;
+  vertical-align: -.3rem;
+}
 .dk-micro {
   display: flex;
   flex-direction: column;
