@@ -60,7 +60,7 @@ from xml.sax.saxutils import escape
 
 from flask import current_app
 
-from ..models import CoverLetter, LetterLesson, db
+from ..models import CoverLetter, LetterLesson, QuestionsCandidature, db
 from .job_watch import get_daily_reports
 
 MODELE = "claude-opus-5-5"
@@ -104,6 +104,21 @@ SCHEMA_LETTRE = {
     },
     "required": ["entreprise", "poste", "destinataire", "objet",
                  "salutation", "paragraphes", "notes"],
+    "additionalProperties": False,
+}
+
+SCHEMA_REPONSES = {
+    "type": "object",
+    "properties": {
+        "reponses": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"question": {"type": "string"},
+                           "reponse": {"type": "string"}},
+            "required": ["question", "reponse"],
+            "additionalProperties": False}},
+        "notes": {"type": "string"},
+    },
+    "required": ["reponses", "notes"],
     "additionalProperties": False,
 }
 
@@ -682,6 +697,90 @@ def generer(lettre_id):
     lettre.jetons_sortie = meta["sortie"]
     lettre.etat, lettre.erreur = "prete", ""
     db.session.commit()
+
+
+# --------------------------------------------------------------------------
+# Les autres questions du formulaire
+
+
+QUESTIONS = """<offre>
+{offre}
+</offre>
+
+<ma_lettre>
+{lettre}
+</ma_lettre>
+
+<questions_du_formulaire>
+{questions}
+</questions_du_formulaire>
+
+Le formulaire de candidature de cette offre pose aussi ces questions. Réponds à chacune pour Samuel, en suivant la section « Les questions du formulaire » de tes consignes."""
+
+
+def poser_questions(lettre, texte):
+    """Enregistre les questions collées et lance les réponses ; None si vide."""
+    texte = (texte or "").strip()
+    if not texte:
+        return None
+    q = QuestionsCandidature(lettre_id=lettre.id, questions=texte[:8000])
+    db.session.add(q)
+    db.session.commit()
+    lancer(repondre_questions, q.id)
+    return q
+
+
+def reponses(q):
+    try:
+        return json.loads(q.reponses or "[]")
+    except ValueError:
+        return []
+
+
+def repondre_questions(qid):
+    """Répond aux questions du formulaire. Tourne en arrière-plan."""
+    q = db.session.get(QuestionsCandidature, qid)
+    lettre = q and db.session.get(CoverLetter, q.lettre_id)
+    if lettre is None:
+        return
+    try:
+        src = sources()
+        if src["manquants"]:
+            raise LettreErreur("Il manque sur le serveur : {}.".format(
+                ", ".join(src["manquants"])))
+        demande = QUESTIONS.format(
+            offre=lettre.offre.strip() or "(pas de texte d'offre)",
+            lettre=_texte_final(lettre) if lettre.corps.strip() else "(pas encore de lettre)",
+            questions=q.questions)
+        data, _meta = _appel(_systeme(src), demande, SCHEMA_REPONSES,
+                             current_app.config.get("LETTRE_EFFORT") or EFFORT)
+    except LettreErreur as e:
+        q.etat, q.erreur = "erreur", str(e)
+        db.session.commit()
+        return
+    except Exception as e:
+        current_app.logger.exception("questions %s", qid)
+        q.etat, q.erreur = "erreur", "Erreur inattendue : {}".format(e)
+        db.session.commit()
+        return
+    q.reponses = json.dumps(
+        [{"question": _net(r.get("question", "")), "reponse": _net(r.get("reponse", ""))}
+         for r in data.get("reponses", []) if (r.get("reponse") or "").strip()],
+        ensure_ascii=False)
+    q.notes = (data.get("notes") or "").strip()
+    q.etat, q.erreur = "prete", ""
+    db.session.commit()
+
+
+def questions_abandonnees(q):
+    """Comme `abandonnee` pour une lettre : un redémarrage tue le fil."""
+    if (q.etat != "generation" or q.updated_at is None
+            or datetime.now() - q.updated_at < ABANDON):
+        return False
+    q.etat = "erreur"
+    q.erreur = "La réponse s'est interrompue, sans doute un redémarrage du serveur : repose les questions."
+    db.session.commit()
+    return True
 
 
 # --------------------------------------------------------------------------

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{# Les autres questions d'un formulaire de candidature (16/12/2026). Claude
+   répond en arrière-plan ; la page se recharge seule tant qu'il écrit.
+   Voir services/lettres.py, poser_questions(). #}
+{% block title %}Questions {{ lettre.entreprise or "" }} | Awen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>❓ {{ lettre.entreprise or "Candidature" }}</h2>
+  <p class="sub">{{ lettre.poste }} · questions du formulaire</p>
+  <div class="page-links">
+    <a href="{{ url_for('jobs.letter_edit', lettre_id=lettre.id) }}">← La lettre</a>
+  </div>
+</div>
+
+<section class="lt-qr">
+  {% for q in liste %}
+  <details class="lt-qr-colle"{% if loop.last and q.etat != 'prete' %} open{% endif %}>
+    <summary>Questions collées le {{ q.created_at.strftime('%d/%m à %Hh%M') }}</summary>
+    <pre>{{ q.questions }}</pre>
+  </details>
+  {% if q.etat == 'prete' %}
+    {% for r in reponses(q) %}
+    <article class="lt-qr-item">
+      <h3>{{ r.question }}</h3>
+      <div class="lt-qr-reponse" id="r-{{ q.id }}-{{ loop.index }}">{% for para in r.reponse.split('\n\n') %}<p>{{ para }}</p>{% endfor %}</div>
+      <div class="lt-qr-pied">
+        <span class="muted tnum">{{ r.reponse|length }} caractères · {{ r.reponse.split()|length }} mots</span>
+        <button type="button" class="btn small btn-ghost" data-copier="r-{{ q.id }}-{{ loop.index }}">📋 Copier</button>
+      </div>
+    </article>
+    {% endfor %}
+    {% if q.notes %}
+    <div class="lt-card lt-notes"><h4>À vérifier avant d'envoyer</h4><p>{{ q.notes }}</p></div>
+    {% endif %}
+  {% elif q.etat == 'erreur' %}
+    <p class="lt-error">{{ q.erreur }}</p>
+  {% else %}
+    <p class="lt-wait"><span class="lt-dot" aria-hidden="true"></span>
+      Claude relit l'offre, ta lettre et ton profil. Compte deux à quatre minutes.</p>
+  {% endif %}
+  {% else %}
+  <p class="muted">Colle ci-dessous les questions du formulaire, telles qu'elles sont
+    écrites, avec leur limite de caractères ou de mots s'il y en a une. Claude
+    répond à chacune, dans la langue de la question, avec les mêmes sources que
+    la lettre et la lettre elle-même.</p>
+  {% endfor %}
+  <span id="fin"></span>
+
+  {% if attente %}
+  <script>setTimeout(() => location.reload(), 10000);</script>
+  {% else %}
+  <form method="post" class="lt-qr-form" action="{{ url_for('jobs.letter_questions_ask', lettre_id=lettre.id) }}">
+    <label class="field field-wide"><span>{{ 'D\'autres questions' if liste else 'Les questions' }}</span>
+      <textarea name="questions" rows="6" maxlength="8000" required
+                placeholder="Ex. : Pourquoi souhaitez-vous rejoindre notre équipe ? (1000 caractères max)&#10;Décrivez un projet dont vous êtes fier."></textarea></label>
+    <button class="cta" type="submit">✍️ Faire répondre Claude</button>
+  </form>
+  {% endif %}
+</section>
+<script>
+  document.querySelectorAll('[data-copier]').forEach(b => b.addEventListener('click', async () => {
+    const texte = [...document.getElementById(b.dataset.copier).querySelectorAll('p')]
+      .map(p => p.textContent).join('\n\n');
+    try { await navigator.clipboard.writeText(texte); b.textContent = '✅ Copié'; }
+    catch (e) {
+      const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copier));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Sélectionné : copie-le';
+    }
+    setTimeout(() => b.textContent = '📋 Copier', 2500);
+  }));
+</script>
+{% endblock %}

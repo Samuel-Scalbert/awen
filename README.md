@@ -214,6 +214,12 @@ En anglais, le skill suit sa section « En anglais », et le PDF passe en
 `{Entreprise} - Cover letter.pdf`. *Nouvelle version* dans l'éditeur refait
 la même offre dans l'autre langue.
 
+Quand le formulaire de candidature pose d'autres questions (« Pourquoi
+nous ? », un projet, une limite de caractères), *Répondre aux questions*
+dans l'éditeur ouvre une page où on les colle : Claude répond à chacune,
+dans sa langue, avec la lettre et les mêmes sources, et chaque réponse se
+copie d'un bouton (section « Les questions du formulaire » du skill).
+
 Claude ne lit que le projet *Recherche de CDI* : les règles de la section 8
 des instructions de la veille, le modèle, la fiche profil, le CV ATS, et pour
 le ton deux lettres qui ont obtenu un entretien (d'après le suivi des

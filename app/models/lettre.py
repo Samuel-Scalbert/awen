@@ -73,6 +73,29 @@ class LetterLesson(db.Model):
     lettre_id = db.Column(db.Integer, db.ForeignKey("cover_letters.id"))
 
 
+class QuestionsCandidature(db.Model):
+    """Les questions d'un formulaire de candidature, et les réponses que
+    Claude propose (16/12/2026).
+
+    Certains formulaires demandent plus qu'une lettre : « Pourquoi nous ? »,
+    « Un projet dont vous êtes fier ». Samuel colle les questions telles
+    quelles depuis la page de la lettre ; Claude les sépare et répond à
+    chacune avec les mêmes sources que la lettre, plus la lettre elle-même.
+    """
+    __tablename__ = "questions_candidature"
+
+    id = db.Column(db.Integer, primary_key=True)
+    lettre_id = db.Column(db.Integer, db.ForeignKey("cover_letters.id"), index=True)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    questions = db.Column(db.Text, default="")        # le texte collé
+    reponses = db.Column(db.Text, default="")          # JSON [{question, reponse}]
+    notes = db.Column(db.Text, default="")
+    # generation, prete, erreur
+    etat = db.Column(db.String(12), default="generation")
+    erreur = db.Column(db.Text, default="")
+
+
 class OffreRattrapee(db.Model):
     """Une offre que la veille avait écartée, et que Samuel a jugée bonne.
 

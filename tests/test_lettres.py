@@ -22,7 +22,7 @@ from unittest import mock
 
 from app import create_app
 from app.config import Config
-from app.models import CoverLetter, LetterLesson, db
+from app.models import CoverLetter, LetterLesson, QuestionsCandidature, db
 from app.services import lettres
 
 VRAI_CLIENT = lettres._client
@@ -539,6 +539,31 @@ class LettresTest(unittest.TestCase):
         self.assertEqual(fr.langue, "fr")
         self.assertNotIn("<langue>", str(self.claude.appels[1]["messages"]))
         self.assertIn("Objet : ", lettres.markdown(fr))
+
+    def test_questions_du_formulaire(self):
+        l = self._ecrire()
+        page = self.client.get("/jobs/lettres/{}".format(l.id)).get_data(as_text=True)
+        self.assertIn("/jobs/lettres/{}/questions".format(l.id), page)
+        self.claude.reponses.append(reponse({
+            "reponses": [{"question": "Pourquoi nous ?", "reponse": "Parce que — le paiement.\n\nEt la suite."},
+                         {"question": "Why this role?", "reponse": "Because I build products."}],
+            "notes": "Vérifie le préavis."}))
+        r = self.client.post("/jobs/lettres/{}/questions".format(l.id), data={
+            "questions": "Pourquoi nous ?\nWhy this role? (500 characters)"})
+        self.assertEqual(r.status_code, 302)
+        q = QuestionsCandidature.query.filter_by(lettre_id=l.id).one()
+        self.assertEqual(q.etat, "prete", q.erreur)
+        appel = str(self.claude.appels[-1]["messages"])
+        self.assertIn("Why this role? (500 characters)", appel)
+        self.assertIn("<ma_lettre>", appel)
+        page = self.client.get("/jobs/lettres/{}/questions".format(l.id)).get_data(as_text=True)
+        self.assertIn("Parce que, le paiement.", page)          # tiret long retiré
+        self.assertIn("Because I build products.", page)
+        self.assertIn("Vérifie le préavis.", page)
+        self.assertIn("data-copier", page)
+        # Rien de collé : rien ne part.
+        self.client.post("/jobs/lettres/{}/questions".format(l.id), data={"questions": "  "})
+        self.assertEqual(QuestionsCandidature.query.count(), 1)
 
     def test_regenerer_garde_l_ancienne(self):
         l = self._ecrire()

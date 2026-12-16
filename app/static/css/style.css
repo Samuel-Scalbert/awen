@@ -2433,6 +2433,19 @@ button.ghost {
 }
 .lt-new h3, .lt-section h3 { margin: 0 0 var(--s-3); font-size: 1.05rem; }
 .lt-form { margin-bottom: var(--s-3); }
+/* Les questions du formulaire : une carte par réponse, à copier. */
+.lt-qr { display: flex; flex-direction: column; gap: var(--s-3); max-width: 48rem; }
+.lt-qr-colle pre { white-space: pre-wrap; font: inherit; color: var(--muted); margin: var(--s-2) 0 0; }
+.lt-qr-colle summary { cursor: pointer; color: var(--muted); }
+.lt-qr-item { padding: var(--s-3) var(--s-4); background: var(--card);
+  border: 1px solid var(--border); border-radius: var(--r-lg); }
+.lt-qr-item h3 { margin: 0 0 var(--s-2); font-size: 1rem; }
+.lt-qr-reponse p { margin: 0; }
+.lt-qr-reponse p + p { margin-top: var(--s-2); }
+.lt-qr-pied { display: flex; justify-content: space-between; align-items: center;
+  gap: var(--s-2); margin-top: var(--s-2); }
+.lt-qr-form textarea { width: 100%; font: inherit; resize: vertical; }
+.lt-qr-form { display: flex; flex-direction: column; gap: var(--s-2); align-items: flex-start; }
 /* Français ou anglais : deux pastilles, la langue choisie en couleur. */
 .lt-langue { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center;
   margin: 0 0 var(--s-3); padding: 0; border: 0; }

@@ -59,6 +59,13 @@
       </div>
 
       <div class="lt-card">
+        <h4>Questions du formulaire</h4>
+        <p class="muted lt-small">Le formulaire demande aussi « Pourquoi nous ? » ou
+          autre chose ? Colle les questions, Claude y répond avec la lettre.</p>
+        <a class="btn small" href="{{ url_for('jobs.letter_questions', lettre_id=lettre.id) }}">❓ Répondre aux questions</a>
+      </div>
+
+      <div class="lt-card">
         <h4>Recommencer</h4>
         <form method="post" action="{{ url_for('jobs.letter_regenerate', lettre_id=lettre.id) }}">
           <label class="field field-wide"><span>Priorités</span>

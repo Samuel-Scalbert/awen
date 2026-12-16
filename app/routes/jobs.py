@@ -8,7 +8,7 @@ from flask import (Blueprint, abort, flash, jsonify, redirect,
                    render_template, request, send_file, send_from_directory,
                    url_for)
 
-from ..models import (CollecteLevees, CoverLetter, LetterLesson, Levee,
+from ..models import (CollecteLevees, CoverLetter, LetterLesson, Levee, QuestionsCandidature,
                       MailProspection, OffreCollectee, OffreRattrapee, db)
 from ..models.levee import STATUTS
 from ..models.offre import VERDICTS
@@ -229,6 +229,27 @@ def letter_regenerate(lettre_id):
                        ancienne.entreprise, ancienne.poste,
                        request.form.get("langue", ancienne.langue or "fr"))
     return redirect(url_for("jobs.letter_edit", lettre_id=lettre.id))
+
+
+@bp.route("/lettres/<int:lettre_id>/questions")
+def letter_questions(lettre_id):
+    """Les autres questions du formulaire de candidature, et les réponses."""
+    lettre = db.session.get(CoverLetter, lettre_id) or abort(404)
+    liste = (QuestionsCandidature.query.filter_by(lettre_id=lettre.id)
+             .order_by(QuestionsCandidature.id).all())
+    for q in liste:
+        lettres_svc.questions_abandonnees(q)
+    return render_template(
+        "lettre_questions.html", lettre=lettre, liste=liste,
+        reponses=lettres_svc.reponses,
+        attente=any(q.etat == "generation" for q in liste))
+
+
+@bp.route("/lettres/<int:lettre_id>/questions", methods=["POST"])
+def letter_questions_ask(lettre_id):
+    lettre = db.session.get(CoverLetter, lettre_id) or abort(404)
+    lettres_svc.poser_questions(lettre, request.form.get("questions", ""))
+    return redirect(url_for("jobs.letter_questions", lettre_id=lettre.id) + "#fin")
 
 
 @bp.route("/lettres/<int:lettre_id>/pdf", methods=["POST"])
