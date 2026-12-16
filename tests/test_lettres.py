@@ -46,7 +46,7 @@ INSTRUCTIONS = """# Instructions
 Rien ici.
 
 ### 8. Lettres de motivation : uniquement sur demande
-- Chaque lettre contient un élément concret de l'entreprise, une histoire vérifiée, et le traitement explicite de la friction principale.
+- Chaque lettre contient un élément concret de l'entreprise et une histoire vérifiée.
 
 ### 9. Écriture du compte rendu
 Rien ici non plus.

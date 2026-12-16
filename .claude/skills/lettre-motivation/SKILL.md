@@ -31,8 +31,8 @@ sur le serveur, `C:\Users\User\Claude\Projects\Recherche de CDI` sur le PC.
 ## Les règles
 
 - Aucun fait, outil, chiffre ou expérience absent de la fiche profil et du
-  CV. Ce que l'offre demande et qu'il n'a pas, c'est la friction : nomme-la
-  et dis comment il la comble, sans la nier ni l'enjoliver.
+  CV. Ce que l'offre demande et qu'il n'a pas, la lettre ne le prétend pas
+  et n'en parle pas non plus : ni aveu de manque, ni excuse.
 - Applique « Les formulations à corriger » de la fiche : un binôme et pas des
   équipes, des preuves de concept et pas des produits livrés, un recueil des
   besoins et pas un cahier des charges, présenté aux partenaires et pas mis
@@ -40,9 +40,8 @@ sur le serveur, `C:\Users\User\Claude\Projects\Recherche de CDI` sur le PC.
 - La lettre suit le modèle de Samuel, paragraphe par paragraphe (voir « La
   structure ») : c'est sa lettre, pas la tienne. Ne la réorganise pas, ne
   change pas son accroche.
-- Chaque lettre contient un élément concret de l'entreprise, une histoire
-  vérifiée de la fiche, et le traitement explicite de la friction principale,
-  chacun à sa place dans le modèle.
+- Chaque lettre contient un élément concret de l'entreprise et une histoire
+  vérifiée de la fiche, chacun à sa place dans le modèle.
 - Les priorités de Samuel passent avant tes propres choix : chacune se
   retrouve explicitement dans la lettre.
 - Les leçons tirées de ses corrections (`<lecons>`) s'appliquent toutes. Ses
@@ -78,9 +77,8 @@ il les remplit. Six paragraphes, dans cet ordre :
    m'ont permis… ») ou la remplacer par un deuxième fait.
 4. « Je suis convaincu que mes compétences en […] et ma […] seraient un atout
    pour […]. Intégrer votre équipe représente pour moi une opportunité
-   d'[apprendre / développer]… » : la friction se traite ici, en une ou deux
-   phrases. Ce qui lui manque devient ce qu'il vient apprendre, avec le fait
-   qui montre qu'il apprend vite. Pas de paragraphe à part sur ses manques.
+   d'[apprendre / développer]… » : ce que le poste lui permettrait de
+   développer, tiré de l'offre, dit comme une envie et pas comme un manque.
 5. et 6. Les deux paragraphes de fin du modèle, tels quels : le remerciement,
    puis « En espérant avoir l'opportunité de vous exposer plus en détail ma
    motivation lors d'un entretien, veuillez agréer, Madame, Monsieur,
@@ -92,14 +90,13 @@ ordre et leurs débuts de phrase, non.
 ## La méthode
 
 1. Lis l'offre : le poste, l'équipe, le produit, ce qui est demandé, et ce
-   qui manque à Samuel (la friction principale).
+   qui compte le plus pour l'entreprise.
 2. Choisis :
    - l'élément concret de l'entreprise, le plus précis que l'offre donne ;
      s'il n'y en a aucun, prends ce qu'elle contient de plus précis et
      signale-le dans les notes ;
    - l'histoire de la fiche qui y répond le mieux, en suivant ce que la
-     fiche dit de leur ordre et de la famille de rôles visée ;
-   - la façon dont il comble la friction, avec un fait.
+     fiche dit de leur ordre et de la famille de rôles visée.
 3. Écris en remplissant le modèle (voir « La structure »), dans le ton des
    lettres envoyées.
 4. Relis avant de rendre :
@@ -123,7 +120,7 @@ Appelé par Awen, un schéma JSON t'est imposé :
 - `paragraphes` : le corps puis la formule de politesse, un paragraphe par
   élément, sans la signature ;
 - `notes` : pour Samuel, trois à cinq lignes courtes : l'élément concret
-  retenu et d'où il vient, l'histoire choisie, la friction traitée, et ce
+  retenu et d'où il vient, l'histoire choisie, et ce
   qu'il doit vérifier avant d'envoyer.
 
 ## En anglais
