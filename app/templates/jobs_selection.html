@@ -98,27 +98,35 @@
 {% endmacro %}
 
 <section class="jw-sel">
-  <div class="jw-sel-etat">
+  {# L'encadré du haut : ce qui attend l'analyse, et le bouton pour la lancer.
+     Depuis le 16/12/2026, plus de tri à midi : c'est Samuel qui lance,
+     une fois sa collecte Welcome to the Jungle arrivée. #}
+  <div class="jw-analyse" aria-label="Offres à analyser">
+    <dl class="jw-analyse-chiffres">
+      <div><dt>À analyser</dt><dd class="tnum">{{ attente.total }}</dd></div>
+      <div><dt>Collecte WTTJ</dt><dd class="tnum">{{ attente.collectes }}</dd>
+        <small class="muted">{% if attente.fichiers %}{{ attente.fichiers }} fichier{{ 's' if attente.fichiers > 1 }} pas encore lu{{ 's' if attente.fichiers > 1 }}{% else %}rien de nouveau{% endif %}</small></div>
+      <div><dt>Déjà collectées</dt><dd class="tnum">{{ attente.en_base }}</dd>
+        <small class="muted">en attente du jugement</small></div>
+      <div><dt>Alertes mail</dt><dd class="mot">{{ 'au lancement' if attente.boite else '—' }}</dd>
+        <small class="muted">{{ 'la boîte est relevée au clic' if attente.boite else 'boîte non reliée' }}</small></div>
+    </dl>
     {% if tri_actif %}
-    <p><strong>Tri en cours…</strong> La page se recharge toute seule.</p>
+    <p class="jw-analyse-etat"><strong>Analyse en cours…</strong> La page se recharge toute seule.</p>
     <script>setTimeout(() => location.reload(), 20000);</script>
-    {% elif tri %}
-    <p>Dernier tri {{ 'à la demande' if tri.declencheur == 'bouton' else 'de midi' if tri.declencheur == 'midi' else 'lancé à la main' }}
-      le {{ tri.debut.strftime('%d/%m à %Hh%M') }} :
+    {% else %}
+    <form method="post" action="{{ url_for('jobs.tri_lancer') }}">
+      <button type="submit" class="btn">Lancer l'analyse</button>
+    </form>
+    {% endif %}
+    {% if tri and not tri_actif %}
+    <p class="muted jw-analyse-etat">Dernière analyse le {{ tri.debut.strftime('%d/%m à %Hh%M') }} :
       {{ tri.nb_mails }} mail{{ 's' if tri.nb_mails > 1 }},
       {{ tri.nb_nouvelles }} offre{{ 's' if tri.nb_nouvelles > 1 }} nouvelle{{ 's' if tri.nb_nouvelles > 1 }},
       {{ tri.nb_jugees }} jugée{{ 's' if tri.nb_jugees > 1 }} par Claude,
       <strong>{{ tri.nb_retenues }} retenue{{ 's' if tri.nb_retenues > 1 }}</strong>.</p>
-    {% else %}
-    <p>Pas encore de tri : le premier passe à midi, ou tout de suite avec le bouton.</p>
-    {% endif %}
-    {% if attente and not tri_actif %}
-    <p class="muted">{{ attente }} offre{{ 's' if attente > 1 }} en attente du prochain tri.</p>
-    {% endif %}
-    {% if not tri_actif %}
-    <form method="post" action="{{ url_for('jobs.tri_lancer') }}">
-      <button type="submit" class="btn small">Trier maintenant</button>
-    </form>
+    {% elif not tri %}
+    <p class="muted jw-analyse-etat">Pas encore d'analyse : lance la première quand ta collecte est arrivée.</p>
     {% endif %}
   </div>
 

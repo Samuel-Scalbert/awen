@@ -1,6 +1,6 @@
 ---
 name: job-matcher
-description: Juge des offres d'emploi contre le profil de Samuel Scalbert (volet PPO / AMOA, PO ou Builder IA, grille en cinq critères, verdict, fit, angle et question d'entretien). Lu par le serveur Awen au tri de midi (app/services/job_matcher.py), qui lui donne les offres reçues par les alertes mail et la collecte Welcome to the Jungle ; pour le lancer depuis le PC, `ssh sscalbert@192.168.1.32 "docker exec awen flask --app run tri-offres"`.
+description: Juge des offres d'emploi contre le profil de Samuel Scalbert (volet PPO / AMOA, PO ou Builder IA, grille en cinq critères, verdict, fit, angle et question d'entretien). Lu par le serveur Awen quand Samuel lance l'analyse depuis la page Jobs (app/services/job_matcher.py), qui lui donne les offres reçues par les alertes mail et la collecte Welcome to the Jungle ; pour le lancer depuis le PC, `ssh sscalbert@192.168.1.32 "docker exec awen flask --app run tri-offres"`.
 ---
 
 # Juger des offres pour Samuel

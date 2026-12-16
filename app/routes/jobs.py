@@ -411,7 +411,7 @@ def daily_jobs():
             "jobs.html", reports=reports, vue=vue, onglets=onglets,
             choix=choix, ecartees=[_carte(o) for o in job_matcher.ecartees()],
             tri=tri, tri_actif=job_matcher.en_cours() is not None,
-            attente=job_matcher.en_attente(),
+            attente=job_matcher.a_analyser(),
             boite=collecte_offres.boite_reliee(), lettres=lettres,
             candidatures=candidatures, bilan=job_matcher.bilan_sources(),
             problemes=[p for p in (tri.problemes or "").splitlines() if p] if tri else [])
@@ -459,12 +459,12 @@ def daily_jobs():
 
 @bp.route("/tri", methods=["POST"])
 def tri_lancer():
-    """Le tri de midi, à la demande : collecte puis jugement par Claude."""
+    """Le bouton « Lancer l'analyse » : collecte puis jugement par Claude."""
     if job_matcher.lancer():
-        flash("Tri lancé : la collecte prend une ou deux minutes, le jugement "
-              "par Claude une à deux minutes par lot de six offres.")
+        flash("Analyse lancée : la collecte prend une ou deux minutes, le "
+              "jugement par Claude une à deux minutes par lot de six offres.")
     else:
-        flash("Un tri tourne déjà.")
+        flash("Une analyse tourne déjà.")
     return redirect(url_for("jobs.daily_jobs", vue="selection"))
 
 

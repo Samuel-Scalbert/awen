@@ -696,6 +696,27 @@ class TestPage(Base):
         self.assertIn(ref, refs)
         self.assertEqual(refs[ref]["entreprise"], "Petite Boîte")
 
+    def test_encadre_a_analyser(self):
+        """16/12/2026 : plus de tri à midi. L'encadré du haut compte ce qui
+        attend, sans marquer la collecte comme lue, et offre le bouton."""
+        db.session.add(OffreCollectee(url="https://example.org/offre/1",
+                                      source="mail", etat="a_juger"))
+        db.session.commit()
+        a = job_matcher.a_analyser()
+        n = len(collecte_offres.releve_collectes()[0])
+        self.assertGreater(n, 0)
+        self.assertEqual((a["collectes"], a["fichiers"], a["en_base"], a["total"]),
+                         (n, 1, 1, n + 1))
+        page = self.client.get("/jobs/").get_data(as_text=True)
+        haut = page[page.index('class="jw-analyse"'):page.index('id="collectee-')]
+        self.assertIn("Lancer l'analyse", haut)
+        self.assertIn('<dd class="tnum">{}</dd>'.format(n + 1), haut)
+        self.assertIn("1 fichier pas encore lu", haut)
+        self.assertIn("boîte non reliée", haut)
+        self.assertNotIn("à midi", page)
+        # Compter n'est pas lire : le fichier attend toujours le tri.
+        self.assertEqual(job_matcher.a_analyser()["fichiers"], 1)
+
     def test_bouton_trier(self):
         with mock.patch.object(job_matcher, "lancer", return_value=True) as lancer:
             r = self.client.post("/jobs/tri")

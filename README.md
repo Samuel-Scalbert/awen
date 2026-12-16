@@ -16,7 +16,7 @@ Assistant personnel auto-hébergé pour reprendre la muscu, gérer le meal prep 
 - [Prérequis](#prérequis)
 - [Démarrage rapide](#démarrage-rapide)
 - [Configuration](#configuration)
-- [Tri des offres à midi](#tri-des-offres-à-midi)
+- [Tri des offres](#tri-des-offres)
 - [Lettres de motivation](#lettres-de-motivation)
 - [Levées de fonds et mails de prospection](#levées-de-fonds-et-mails-de-prospection)
 - [Rappel de séance dans Google Agenda](#rappel-de-séance-dans-google-agenda)
@@ -101,11 +101,16 @@ Variables définies dans `.env` (voir [.env.example](.env.example)) :
 | `DEV_API_KEY`                | Clé des récaps de session Claude Code ; vide, les routes `/api/dev` sont fermées |
 | `DEV_RECAP_DIR`              | Où stocker les récaps (défaut : `data/dev-recaps`, dans le volume) |
 
-## Tri des offres à midi
+## Tri des offres
 
 Depuis le 14/12/2026, plus aucune tâche ne parcourt les sites d'emploi pour
-juger les offres : elles arrivent à Awen, qui les juge à midi avec le skill
-`job-matcher`. Les bonnes remontent dans l'onglet **Sélection** de la page
+juger les offres : elles arrivent à Awen, qui les juge avec le skill
+`job-matcher` quand Samuel clique sur **Lancer l'analyse**. En haut de
+l'onglet Sélection, un encadré compte ce qui attend : les offres des
+collectes WTTJ pas encore lues et celles déjà collectées mais pas jugées.
+La boîte des alertes n'est relevée qu'au lancement. Jusqu'au 16/12/2026, un
+timer lançait le tri à midi ; une collecte arrivée après midi attendait
+alors le lendemain. Les bonnes remontent dans l'onglet **Sélection** de la page
 Jobs, avec leur grille, leur fit, leur angle et la question à poser.
 
 **Deux entrées.**
@@ -171,14 +176,19 @@ Côté serveur, une fois :
 # dans ~/awen/.env : la boîte des alertes (Gmail : mot de passe d'application)
 OFFRES_IMAP_USER=...
 OFFRES_IMAP_PASSWORD=...
-# puis le timer de midi
-./scripts/install-tri-offres.sh
+```
+
+Le timer de midi des premiers jours se retire ainsi, une fois :
+
+```bash
+sudo systemctl disable --now awen-tri-offres.timer
+sudo rm /etc/systemd/system/awen-tri-offres.{timer,service}
+sudo systemctl daemon-reload
 ```
 
 ```bash
-docker exec awen flask --app run tri-offres                # comme à midi
+docker exec awen flask --app run tri-offres                # comme le bouton
 docker exec awen flask --app run tri-offres --sans-claude  # collecter seulement
-journalctl -u awen-tri-offres.service -n 30                # le dernier passage
 ```
 
 ## Lettres de motivation

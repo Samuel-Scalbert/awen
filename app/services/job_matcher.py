@@ -1,8 +1,10 @@
-"""Le tri de midi : collecter les offres, puis les juger avec le skill job-matcher.
+"""Le tri des offres : collecter les offres, puis les juger avec le skill job-matcher.
 
-Chaque jour à midi, un timer du serveur lance `flask --app run tri-offres`
-(scripts/install-tri-offres.sh). Le bouton « Trier maintenant » de la page
-Jobs fait la même chose, dans un fil.
+Samuel le lance avec le bouton « Lancer l'analyse » de la page Jobs, une
+fois sa collecte Welcome to the Jungle arrivée ; le tri tourne alors dans un
+fil. Jusqu'au 16/12/2026, un timer le lançait chaque jour à midi, et une
+collecte arrivée après midi attendait le lendemain. La commande
+`flask --app run tri-offres` fait la même chose depuis un terminal.
 
 1. La collecte (services/collecte_offres.py) relève les alertes mail et la
    liste Welcome to the Jungle, lit chaque annonce et fait un premier tri
@@ -434,6 +436,26 @@ def dernier_tri():
 def en_attente():
     return OffreCollectee.query.filter(
         OffreCollectee.etat.in_(("nouvelle", "a_juger"))).count()
+
+
+def a_analyser():
+    """Ce qui attend l'analyse, pour l'encadré en haut de la page.
+
+    Depuis le 16/12/2026, le tri ne passe plus à midi : Samuel le lance quand
+    sa collecte Welcome to the Jungle est arrivée, sinon elle attendait le
+    lendemain. Les fichiers de collecte se comptent sans être marqués lus ;
+    la boîte mail, elle, n'est relevée qu'au lancement (une connexion IMAP à
+    chaque affichage ralentirait la page pour rien).
+    """
+    try:
+        offres, _, fichiers = collecte_offres.releve_collectes()
+    except Exception:                         # un dossier illisible : pas de chiffre
+        current_app.logger.exception("compte des collectes")
+        offres, fichiers = [], []
+    en_base = en_attente()
+    return {"en_base": en_base, "collectes": len(offres),
+            "fichiers": len(fichiers), "total": en_base + len(offres),
+            "boite": collecte_offres.boite_reliee()}
 
 
 def donner_avis(o, avis, motif=""):
