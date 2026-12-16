@@ -4,11 +4,14 @@
 """
 import unittest
 from datetime import datetime
+from unittest import mock
 
 from app import create_app
 from app.config import Config
-from app.models import ExerciseNote, ExerciseSet, ProgramExercise, Workout, db
+from app.models import (ExerciseNote, ExerciseSet, OffreCollectee, ProgramExercise,
+                        Workout, db)
 from app.routes.workout import session_exercises
+from app.services import job_matcher
 
 
 class ConfigTest(Config):
@@ -28,7 +31,7 @@ class WidgetTest(unittest.TestCase):
         self.ctx = self.app.app_context()
         self.ctx.push()
         self.addCleanup(self.ctx.pop)
-        for m in (ExerciseNote, ExerciseSet, Workout):
+        for m in (ExerciseNote, ExerciseSet, Workout, OffreCollectee):
             m.query.delete()
         db.session.commit()
         self.client = self.app.test_client()
@@ -78,6 +81,26 @@ class WidgetTest(unittest.TestCase):
         self.assertEqual(len(e["objectifs"]), premier.sets)
         self.assertEqual((e["avant"], e["avant_le"]), ([], ""))
         self.assertEqual(s["debut"], int(w.date.timestamp() * 1000))
+
+    def test_emploi(self):
+        cle = {"X-API-Key": "cle-de-test"}
+        self.assertEqual(self.client.get("/api/widget/emploi").status_code, 401)
+        retenue = OffreCollectee(url="https://example.org/po", intitule="Product Owner",
+                                 entreprise="Petite Boîte", lue=True, etat="jugee",
+                                 verdict="postuler", score=84, jugee_le=datetime.now())
+        ecartee = OffreCollectee(url="https://example.org/x", etat="jugee",
+                                 verdict="ecarter", jugee_le=datetime.now())
+        attente = OffreCollectee(url="https://example.org/y", etat="a_juger")
+        db.session.add_all([retenue, ecartee, attente])
+        db.session.commit()
+        j = self.client.get("/api/widget/emploi", headers=cle).get_json()
+        self.assertEqual((j["recuperees"], j["pour_claude"], j["pour_toi"]), (3, 1, 1))
+        self.assertEqual(j["offres"][0]["intitule"], "Product Owner")
+        self.assertEqual(j["offres"][0]["score"], 84)
+        with mock.patch.object(job_matcher, "lancer", return_value=True) as lancer:
+            r = self.client.post("/api/widget/analyser", headers=cle)
+        self.assertTrue(r.get_json()["lancee"])
+        lancer.assert_called_once()
 
     def test_la_page_porte_le_pont(self):
         w = Workout(focus="Pull", completed=False, date=datetime.now())

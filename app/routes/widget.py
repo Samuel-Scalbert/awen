@@ -1,7 +1,8 @@
 """API des widgets Android (application « Awen », dossier android/).
 
 Le widget « Salle » suit la séance en cours : l'exercice ouvert, les séries
-faites, le chrono de repos. La page de séance, ouverte dans l'application, le
+faites, le chrono de repos. Hors séance, il montre la recherche d'emploi
+(/emploi) et peut lancer l'analyse des offres (/analyser). La page de séance, ouverte dans l'application, le
 prévient elle-même à chaque série (pont JavaScript, voir static/js/seance.js) ;
 cette route sert quand la page n'est pas ouverte : au démarrage du téléphone,
 quand le widget se rafraîchit, ou quand la séance a été commencée ailleurs.
@@ -11,9 +12,13 @@ révoque sans rien casser d'autre. Le serveur n'est joignable que par le réseau
 local et Tailscale.
 """
 import hmac
+from datetime import date, datetime
 
 from flask import Blueprint, abort, current_app, jsonify, request, url_for
 
+from ..models import OffreCollectee
+from ..services import job_matcher
+from ..services.job_watch import site_de
 from .workout import _cards, _current_workout, _mode
 
 bp = Blueprint("widget", __name__, url_prefix="/api/widget")
@@ -71,3 +76,58 @@ def salle():
     if workout is None:
         return jsonify(seance=None, url=url_for("workout.list_workouts"))
     return jsonify(seance=etat_seance(workout), url=url_for("workout.session"))
+
+
+# --------------------------------------------------------------------------
+# La recherche d'emploi, quand il n'y a pas de séance
+
+OFFRES_AFFICHEES = 6
+
+
+def _offre(o):
+    site = site_de(o.url)
+    return {"id": o.id, "intitule": o.intitule or "Offre sans intitulé",
+            "entreprise": o.entreprise or "", "score": o.score if o.lue else None,
+            "verdict": o.verdict, "lue": bool(o.lue),
+            "site": site["label"] if site else ""}
+
+
+def etat_emploi():
+    """Les trois chiffres du widget, et les offres à regarder en premier.
+
+    récupérées : les offres entrées dans Awen aujourd'hui (une offre n'entre
+    qu'à l'analyse, d'où « aujourd'hui » plutôt que « depuis la dernière ») ;
+    pour Claude : ce qui attend l'analyse, comme l'encadré de la page Jobs ;
+    pour toi : la sélection des sept derniers jours, sans « Pas pour moi » ni
+    « J'ai postulé ».
+    """
+    debut_du_jour = datetime.combine(date.today(), datetime.min.time())
+    choix = [o for j in job_matcher.selection() for o in j["offres"]]
+    tri = job_matcher.dernier_tri()
+    return {
+        "recuperees": OffreCollectee.query.filter(
+            OffreCollectee.created_at >= debut_du_jour).count(),
+        "pour_claude": job_matcher.a_analyser()["total"],
+        "pour_toi": len(choix),
+        "en_cours": job_matcher.en_cours() is not None,
+        "offres": [_offre(o) for o in choix[:OFFRES_AFFICHEES]],
+        "dernier_tri": None if tri is None else {
+            "debut": tri.debut.strftime("%d/%m %Hh%M"),
+            "nouvelles": tri.nb_nouvelles or 0, "jugees": tri.nb_jugees or 0,
+            "retenues": tri.nb_retenues or 0, "etat": tri.etat,
+        },
+    }
+
+
+@bp.route("/emploi")
+def emploi():
+    _check_key()
+    return jsonify(etat_emploi())
+
+
+@bp.route("/analyser", methods=["POST"])
+def analyser():
+    """Le bouton « Lancer l'analyse » du widget, comme celui de la page Jobs."""
+    _check_key()
+    lancee = job_matcher.lancer()
+    return jsonify(lancee=lancee, **etat_emploi())
