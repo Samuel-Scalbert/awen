@@ -300,11 +300,12 @@ def download_letter(filename):
 
 # Les onglets de la page : la veille jour par jour, un onglet par volet de
 # la recherche, et les engagements qui ne sont pas un CDI.
-ONGLETS = {"selection": "Sélection", "jour": "Par jour", **VOLETS,
+ONGLETS = {"selection": "Sélection", "commentaires": "Commentaires",
+           "jour": "Par jour", **VOLETS,
            "engagements": "Bénévolat et freelance"}
 
 
-def _onglets(reports, n_selection):
+def _onglets(reports, n_selection, n_commentaires=None):
     """Chaque onglet et ce qu'il compte sur les jours chargés."""
     offres = [o for r in reports for o in r["offers"]]
     n = {code: sum(1 for o in offres if o["volet"] and o["volet"]["code"] == code)
@@ -312,6 +313,7 @@ def _onglets(reports, n_selection):
     n["engagements"] = sum(len(r["missions"]) + len(r["freelance"])
                            for r in reports)
     n["selection"] = n_selection
+    n["commentaires"] = n_commentaires
     return [{"code": code, "label": label, "n": n.get(code)}
             for code, label in ONGLETS.items()]
 
@@ -398,8 +400,17 @@ def daily_jobs():
     jours = []
     lettres, rattrapees = {}, []
     choix = _selection()
-    onglets = _onglets(reports or [], sum(len(j["offres"]) for j in choix))
-    if reports and vue != "selection":
+    commentaires = job_matcher.a_commenter()
+    onglets = _onglets(reports or [], sum(len(j["offres"]) for j in choix),
+                       len(commentaires["a_qualifier"]))
+    if vue == "commentaires":
+        # Samuel qualifie les offres jugées : ses avis vont au tri suivant.
+        return render_template(
+            "jobs.html", reports=reports, vue=vue, onglets=onglets,
+            a_qualifier=[_carte(o) for o in commentaires["a_qualifier"]],
+            qualifiees=[_carte(o) for o in commentaires["qualifiees"]],
+            jours_commentaires=job_matcher.JOURS_COMMENTAIRES)
+    if reports and vue not in ("selection", "commentaires"):
         banner = freshness(reports)
         families = family_totals(reports)
     if vue == "selection":
@@ -475,6 +486,9 @@ def offre_avis(offre_id):
     o = db.session.get(OffreCollectee, offre_id) or abort(404)
     job_matcher.donner_avis(o, request.form.get("avis", ""),
                             request.form.get("motif", ""))
+    if request.form.get("retour") == "commentaires":
+        return redirect(url_for("jobs.daily_jobs", vue="commentaires")
+                        + "#avis-{}".format(o.id))
     return redirect(url_for("jobs.daily_jobs", vue="selection")
                     + "#collectee-{}".format(o.id))
 

@@ -2,7 +2,7 @@
 {% block title %}Jobs | Awen{% endblock %}
 {# Une offre retenue : la même carte dans la journée et dans un volet. #}
 {% macro offre(o, index, lettres) %}
-<article class="jw-offer {{ o.verdict.kind if o.verdict }}" id="offre-{{ o.ref|replace('#', '-') }}">
+<article class="jw-offer {{ o.verdict.kind if o.verdict }}{% if o.site %} site-{{ o.site.code }}{% endif %}" id="offre-{{ o.ref|replace('#', '-') }}">
   <header class="jw-offer-head">
     <span class="jw-rank">{{ o.rank or index }}</span>
     <div class="jw-titles">
@@ -153,6 +153,9 @@
 
 {% if vue == 'selection' %}
 {% include "jobs_selection.html" %}
+
+{% elif vue == 'commentaires' %}
+{% include "jobs_commentaires.html" %}
 
 {% elif reports is none %}
 <p>Le dossier de veille n'est pas configuré. Ajoute dans ton <code>.env</code> :</p>

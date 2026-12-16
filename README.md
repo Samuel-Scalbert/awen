@@ -164,7 +164,12 @@ vérifier.
 retire une offre retenue. « Elle était bonne » remet dans la sélection une
 offre écartée. « J'ai postulé » la range dans les candidatures. Chaque avis
 contraire au verdict devient une leçon, relue au tri suivant, comme les
-offres rattrapées de l'ancienne veille. Le bilan des sources dit, sur trente
+offres rattrapées de l'ancienne veille. L'onglet **Commentaires** liste toutes
+les offres jugées des sept derniers jours, retenues ou écartées : « Me
+convient » ou « Pas pour moi », avec un commentaire. Un avis d'accord
+commenté devient lui aussi une leçon : il dit au tri ce qui compte pour
+Samuel. Le liseré gauche des cartes prend la couleur officielle du site
+d'où vient l'offre. Le bilan des sources dit, sur trente
 jours, ce que chaque site a apporté : offres reçues, lues, retenues,
 postulées.
 

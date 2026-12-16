@@ -19,7 +19,7 @@
 {% endmacro %}
 
 {% macro carte(o, lettres) %}
-<article class="jw-offer {{ 'go' if o.verdict == 'postuler' else 'maybe' }}" id="collectee-{{ o.id }}">
+<article class="jw-offer {{ 'go' if o.verdict == 'postuler' else 'maybe' }}{% if o.site %} site-{{ o.site.code }}{% endif %}" id="collectee-{{ o.id }}">
   <header class="jw-offer-head">
     {% if o.lue %}<span class="jw-rank tnum" title="Score du tri, sur 100">{{ o.score }}</span>{% endif %}
     <div class="jw-titles">
@@ -30,7 +30,7 @@
 
   <div class="jw-chips">
     {% if o.site %}<span class="jw-chip site site-{{ o.site.code }}">{{ o.site.label }}</span>{% endif %}
-    {% if o.avis == 'bonne' %}<span class="jw-chip verdict go">Rattrapée par toi</span>
+    {% if o.avis == 'bonne' and o.verdict not in ('postuler', 'considerer') %}<span class="jw-chip verdict go">Rattrapée par toi</span>
     {% elif o.verdict_label %}<span class="jw-chip verdict {{ 'go' if o.verdict == 'postuler' else 'maybe' }}">{{ o.verdict_label }}</span>{% endif %}
     {% if o.volet in ('ppo', 'po', 'ia') %}<span class="jw-chip fam fam-{{ o.volet }}">{{ o.volet_label }}</span>
     {% elif o.volet == 'freelance' %}<span class="jw-chip free">Freelance</span>{% endif %}

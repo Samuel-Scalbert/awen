@@ -1,0 +1,66 @@
+{# L'onglet Commentaires : Samuel dit si les offres jugées par Claude lui
+   conviennent, et pourquoi. Ses avis vont au tri suivant, dans les leçons du
+   skill job-matcher (services/job_matcher.py, lecons()). Inclus par jobs.html. #}
+{% macro offre(o) %}
+<article class="jw-com-offre{% if o.site %} site-{{ o.site.code }}{% endif %}{% if o.avis %} avis-{{ o.avis }}{% endif %}" id="avis-{{ o.id }}">
+  <div class="jw-com-tete">
+    <div class="jw-com-titre">
+      <a href="{{ o.url }}" target="_blank" rel="noopener noreferrer">{{ o.intitule or 'Offre sans intitulé' }}</a>
+      {% if o.entreprise %}<span class="muted">· {{ o.entreprise }}</span>{% endif %}
+    </div>
+    {% if o.lue and o.verdict != 'ecarter' %}<span class="jw-rank tnum" title="Score du tri, sur 100">{{ o.score }}</span>{% endif %}
+  </div>
+  <div class="jw-chips">
+    {% if o.site %}<span class="jw-chip site site-{{ o.site.code }}">{{ o.site.label }}</span>{% endif %}
+    {% if o.verdict in ('postuler', 'considerer') %}
+    <span class="jw-chip verdict {{ 'go' if o.verdict == 'postuler' else 'maybe' }}">Claude : {{ o.verdict_label|lower }}</span>
+    {% else %}
+    <span class="jw-chip">Claude : écartée</span>
+    {% endif %}
+    {% if o.volet_label %}<span class="jw-chip">{{ o.volet_label }}</span>{% endif %}
+  </div>
+  {% set raison = o.d.fit if o.verdict in ('postuler', 'considerer') else o.motif_affiche %}
+  {% if raison %}<p class="muted jw-com-raison">{{ raison }}</p>{% endif %}
+
+  <form method="post" action="{{ url_for('jobs.offre_avis', offre_id=o.id) }}" class="jw-com-form">
+    <input type="hidden" name="retour" value="commentaires">
+    <textarea name="motif" rows="2" maxlength="800"
+              placeholder="Ce qui te plaît ou te gêne dans cette offre (facultatif, mais c'est ce qui aide le plus le tri)">{{ o.avis_motif }}</textarea>
+    <div class="jw-com-boutons">
+      <button type="submit" name="avis" value="bonne"
+              class="btn small{{ ' actif' if o.avis == 'bonne' else ' btn-ghost' }}">👍 Me convient</button>
+      <button type="submit" name="avis" value="pas_pour_moi"
+              class="btn small{{ ' actif non' if o.avis == 'pas_pour_moi' else ' btn-ghost' }}">👎 Pas pour moi</button>
+      {% if o.avis == 'postule' %}<span class="jw-chip verdict go">✅ Tu as postulé</span>{% endif %}
+      {% if o.avis %}
+      <button type="submit" name="avis" value="" class="btn small btn-ghost jw-com-retirer">Retirer mon avis</button>
+      {% endif %}
+    </div>
+  </form>
+</article>
+{% endmacro %}
+
+<section class="jw-com">
+  <p class="muted jw-com-intro">Les offres que Claude a jugées ces {{ jours_commentaires }} derniers
+    jours, retenues comme écartées. Dis si elles te conviennent, et surtout
+    pourquoi : à la prochaine analyse, Claude relit tes avis. Ceux où il s'est
+    trompé corrigent son jugement ; ceux où tu es d'accord, s'ils sont
+    commentés, lui disent ce qui compte pour toi. « Pas pour moi » retire
+    l'offre de la Sélection.</p>
+
+  <h3 class="jw-com-h">À qualifier <span class="n tnum">{{ a_qualifier|length }}</span></h3>
+  {% for o in a_qualifier %}
+  {{ offre(o) }}
+  {% else %}
+  <p class="muted">Tout est qualifié. Les prochaines offres arriveront avec la prochaine analyse.</p>
+  {% endfor %}
+
+  {% if qualifiees %}
+  <details class="jw-section jw-com-faites"{% if not a_qualifier %} open{% endif %}>
+    <summary>Déjà qualifiées <span class="n tnum">{{ qualifiees|length }}</span></summary>
+    {% for o in qualifiees %}
+    {{ offre(o) }}
+    {% endfor %}
+  </details>
+  {% endif %}
+</section>

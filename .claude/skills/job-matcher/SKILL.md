@@ -25,7 +25,7 @@ Tout ce que tu sais de Samuel vient des blocs fournis. Rien ne vient de toi.
 | `<fiche_profil>` | qui il est, d'après ses propres réponses, et ses histoires vérifiées. Elle prime sur tout autre portrait. |
 | `<cv>` | les faits de son parcours |
 | `<complements_profil>` | un bilan d'orientation de 2020 (préférences de travail, intérêts) et ses projets publics. Plus ancien que la fiche : en cas de désaccord, la fiche l'emporte. |
-| `<lecons>` | des offres que Samuel a jugées autrement que toi, ou que l'ancienne veille avait écartées à tort. Chaque ligne est une erreur à ne pas refaire. |
+| `<lecons>` | d'abord des offres que Samuel a jugées autrement que toi, ou que l'ancienne veille avait écartées à tort : chaque ligne est une erreur à ne pas refaire. Puis ses avis d'accord commentés : ce qu'il dit y compter (ou lui déplaire) vaut pour les offres qui y ressemblent. |
 
 Utilisé à la main, hors d'Awen, lis ces sources dans le dossier « Recherche
 de CDI » : `/srv/recherche-cdi` sur le serveur,

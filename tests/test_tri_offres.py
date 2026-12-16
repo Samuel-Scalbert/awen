@@ -587,6 +587,45 @@ class TestJugement(Base):
         offres = [o for j in jours for o in j["offres"]]
         self.assertEqual([o.intitule for o in offres], ["AI Builder"])
 
+    def test_onglet_commentaires(self):
+        """16/12/2026 : Samuel qualifie toutes les offres jugées, retenues ou
+        écartées ; un accord commenté devient lui aussi une leçon."""
+        maintenant = datetime.now()
+        a = OffreCollectee(url="https://www.linkedin.com/jobs/view/1", intitule="PO Énergie",
+                           entreprise="Watt", etat="jugee", verdict="postuler", volet="po",
+                           score=80, lue=True, jugee_le=maintenant,
+                           analyse=json.dumps({"fit": "Produit B2B, équipe de 8."}))
+        b = OffreCollectee(url="https://www.apec.fr/offre/2", intitule="Chef de projet SI",
+                           entreprise="Banque", etat="jugee", verdict="ecarter",
+                           jugee_le=maintenant, motif="Pilotage de prestataires.")
+        vieille = OffreCollectee(url="https://x.example/c", intitule="Ancienne", etat="jugee",
+                                 verdict="postuler", jugee_le=maintenant - timedelta(days=20))
+        db.session.add_all([a, b, vieille])
+        db.session.commit()
+        self.client = self.app.test_client()
+        page = self.client.get("/jobs/?vue=commentaires").get_data(as_text=True)
+        self.assertIn('class="jw-com-offre site-linkedin" id="avis-{}"'.format(a.id), page)
+        self.assertIn("Produit B2B, équipe de 8.", page)
+        self.assertIn("Pilotage de prestataires.", page)
+        self.assertNotIn("Ancienne", page)
+        self.assertIn('Commentaires <span class="n tnum">2</span>', page)
+
+        r = self.client.post("/jobs/offres/{}/avis".format(a.id), data={
+            "avis": "bonne", "motif": "La taille d'équipe me plaît.", "retour": "commentaires"})
+        self.assertTrue(r.headers["Location"].endswith("vue=commentaires#avis-{}".format(a.id)))
+        l = job_matcher.lecons()
+        self.assertIn("PO Énergie, Watt : tu l'avais retenue, Samuel est d'accord : "
+                      "« La taille d'équipe me plaît. »", l)
+        # Toujours dans la Sélection, et pas « rattrapée » : le tri l'avait retenue.
+        sel = self.client.get("/jobs/").get_data(as_text=True)
+        self.assertIn("PO Énergie", sel)
+        self.assertNotIn("Rattrapée par toi", sel)
+        page = self.client.get("/jobs/?vue=commentaires").get_data(as_text=True)
+        self.assertIn('Commentaires <span class="n tnum">1</span>', page)
+        self.assertIn("Déjà qualifiées", page)
+        # Le liseré de la carte de Sélection suit le site.
+        self.assertIn('site-linkedin" id="collectee-{}"'.format(a.id), sel)
+
 
     def test_j_ai_postule(self):
         a = OffreCollectee(url="https://www.hellowork.com/fr-fr/emplois/1.html",

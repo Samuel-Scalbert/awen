@@ -42,6 +42,10 @@ COMPLEMENTS = "Fiche profil - tests et GitHub.md"
 LOT = 6                   # offres par appel à Claude
 TEXTE_LOT = 6000          # caractères d'annonce envoyés par offre
 LECONS_MAX = 15
+# Les avis où Samuel est d'accord avec le tri et dit pourquoi : ils ne
+# corrigent pas une erreur, ils précisent ce qu'il cherche.
+ACCORDS_MAX = 15
+JOURS_COMMENTAIRES = 7
 VERROU = timedelta(hours=2)    # un tri « en cours » plus vieux a été interrompu
 JOURS_SELECTION = 7
 JOURS_BILAN = 30
@@ -111,10 +115,12 @@ def consignes():
 
 
 def lecons():
-    """Les erreurs à ne pas refaire, en lignes courtes.
+    """Ce que Samuel a dit des offres déjà jugées, en lignes courtes.
 
-    Deux sortes : une offre où l'avis de Samuel contredit le verdict du tri,
-    et une offre que l'ancienne veille avait écartée et qu'il a rattrapée.
+    D'abord les erreurs à ne pas refaire : une offre où son avis contredit le
+    verdict du tri, et une offre que l'ancienne veille avait écartée et qu'il
+    a rattrapée. Puis les avis d'accord qu'il a commentés (onglet
+    Commentaires de la page Jobs) : son commentaire dit ce qui compte pour lui.
     """
     out = []
     contraires = (OffreCollectee.query
@@ -138,6 +144,23 @@ def lecons():
         out.append("- {}, {} : l'ancienne veille l'avait écartée pour « {} ». "
                    "Samuel l'a rattrapée.".format(r.intitule, r.entreprise,
                                                   " ".join((r.motif_ecart or "?").split())[:220]))
+    accords = []
+    commentees = (OffreCollectee.query
+                  .filter(OffreCollectee.avis != "", OffreCollectee.verdict != "",
+                          OffreCollectee.avis_motif != "")
+                  .order_by(OffreCollectee.avis_le.desc()).limit(80))
+    for o in commentees:
+        retenue = o.verdict in ("postuler", "considerer")
+        if retenue != (o.avis in ("bonne", "postule")):
+            continue        # déjà parmi les erreurs
+        accords.append("- {}, {} : tu l'avais {}, Samuel est d'accord : « {} »".format(
+            o.intitule or "?", o.entreprise or "?",
+            "retenue" if retenue else "écartée", " ".join(o.avis_motif.split())[:300]))
+        if len(accords) >= ACCORDS_MAX:
+            break
+    if accords:
+        out.append("\nSes avis d'accord, avec ce qui a compté pour lui :")
+        out += accords
     return "\n".join(out) or "Aucune pour l'instant."
 
 
@@ -417,6 +440,27 @@ def bilan_sources(jours=JOURS_BILAN, aujourd_hui=None):
                   key=lambda s: (-s["postulees"], -s["retenues"], -s["recues"]))
 
 
+def a_commenter(jours=JOURS_COMMENTAIRES, aujourd_hui=None):
+    """Les offres jugées par Claude ces derniers jours, retenues ou écartées,
+    pour que Samuel dise si elles lui conviennent.
+
+    {"a_qualifier": [...], "qualifiees": [...]} ; les premières sans avis,
+    les retenues d'abord puis par score ; les secondes, l'avis le plus
+    récent d'abord.
+    """
+    aujourd_hui = aujourd_hui or date.today()
+    depuis = datetime.combine(aujourd_hui - timedelta(days=jours - 1), datetime.min.time())
+    offres = (OffreCollectee.query
+              .filter(OffreCollectee.etat == "jugee", OffreCollectee.jugee_le >= depuis)
+              .all())
+    sans = [o for o in offres if not o.avis]
+    avec = [o for o in offres if o.avis]
+    return {
+        "a_qualifier": sorted(sans, key=lambda o: (ORDRE.get(o.verdict, 2), -(o.score or 0))),
+        "qualifiees": sorted(avec, key=lambda o: o.avis_le or datetime.min, reverse=True),
+    }
+
+
 def ecartees(jours=2, aujourd_hui=None):
     """Ce que le tri a écarté ces derniers jours, pour rattraper une erreur."""
     aujourd_hui = aujourd_hui or date.today()
@@ -460,7 +504,7 @@ def a_analyser():
 
 def donner_avis(o, avis, motif=""):
     o.avis = avis if avis in AVIS else ""
-    o.avis_motif = " ".join((motif or "").split())[:500] if o.avis else ""
+    o.avis_motif = " ".join((motif or "").split())[:800] if o.avis else ""
     o.avis_le = datetime.now() if o.avis else None
     db.session.commit()
 
