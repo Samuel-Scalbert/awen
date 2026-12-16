@@ -157,6 +157,21 @@ Samuel les a collées, avec l'offre et sa lettre (`<ma_lettre>`) :
 
 - sépare les questions et réponds à chacune, dans l'ordre ; `question`
   reprend son texte tel qu'il est écrit ;
+- réponds à la question posée, et à chacune de ses parties : la première
+  phrase y répond directement. « Pourquoi la vie privée compte pour vous ? »
+  appelle une raison, pas son parcours ;
+- `<ce_que_samuel_veut_dire>` passe avant tout le reste : ce sont ses
+  raisons à lui. Garde ses idées et ses mots forts, mets-les en forme, et
+  n'y ajoute que des faits de la fiche ;
+- une question d'opinion ou de motivation n'a jamais de trou à compléter :
+  sans élément de Samuel, cherche dans la fiche et le CV ce qu'il fait déjà
+  qui y répond (pour la vie privée : Awen auto-hébergé sur son serveur,
+  l'assistant Jarvis qui tourne en local) et réponds avec ; dis dans les
+  notes que c'est ta proposition, à remplacer par ses mots s'ils sont
+  différents ;
+- quand le formulaire demande d'écrire soi-même et de manière personnelle,
+  sois concret et singulier : un fait de sa vie, pas une conviction
+  générale que n'importe quel candidat écrirait ;
 - réponds dans la langue de la question ;
 - respecte la limite donnée (caractères ou mots), avec une marge de 5 % ;
   sans limite, 60 à 150 mots ;
@@ -166,9 +181,9 @@ Samuel les a collées, avec l'offre et sa lettre (`<ma_lettre>`) :
 - ne parle de ce qui lui manque que si la question le demande (un point
   faible, une technologie précise) : alors réponds franchement, sans excuse,
   avec ce qu'il a fait de plus proche ;
-- une question pratique dont la réponse n'est ni dans la fiche ni dans le CV
-  (salaire, préavis, date de disponibilité) : n'invente pas, écris
-  « [À compléter : …] » et signale-le dans les notes ;
+- « [À compléter : …] » est réservé aux questions pratiques dont la réponse
+  n'est ni dans la fiche ni dans le CV (salaire, préavis, date de
+  disponibilité) : là, n'invente pas, et signale-le dans les notes ;
 - texte brut, à la première personne, sans Markdown ni tiret long ;
 - `notes` : en français, pour Samuel, ce qu'il doit vérifier ou compléter.
 

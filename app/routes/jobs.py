@@ -248,7 +248,8 @@ def letter_questions(lettre_id):
 @bp.route("/lettres/<int:lettre_id>/questions", methods=["POST"])
 def letter_questions_ask(lettre_id):
     lettre = db.session.get(CoverLetter, lettre_id) or abort(404)
-    lettres_svc.poser_questions(lettre, request.form.get("questions", ""))
+    lettres_svc.poser_questions(lettre, request.form.get("questions", ""),
+                                request.form.get("elements", ""))
     return redirect(url_for("jobs.letter_questions", lettre_id=lettre.id) + "#fin")
 
 

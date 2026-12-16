@@ -17,6 +17,10 @@
   <details class="lt-qr-colle"{% if loop.last and q.etat != 'prete' %} open{% endif %}>
     <summary>Questions collées le {{ q.created_at.strftime('%d/%m à %Hh%M') }}</summary>
     <pre>{{ q.questions }}</pre>
+    {% if q.elements %}<p class="muted"><b>Ce que tu voulais dire :</b> {{ q.elements }}</p>{% endif %}
+    <button type="button" class="btn small btn-ghost" data-reposer="{{ q.id }}">↻ Les reposer</button>
+    <template id="q-{{ q.id }}">{{ q.questions }}</template>
+    <template id="e-{{ q.id }}">{{ q.elements }}</template>
   </details>
   {% if q.etat == 'prete' %}
     {% for r in reponses(q) %}
@@ -53,11 +57,24 @@
     <label class="field field-wide"><span>{{ 'D\'autres questions' if liste else 'Les questions' }}</span>
       <textarea name="questions" rows="6" maxlength="8000" required
                 placeholder="Ex. : Pourquoi souhaitez-vous rejoindre notre équipe ? (1000 caractères max)&#10;Décrivez un projet dont vous êtes fier."></textarea></label>
+    <label class="field field-wide"><span>Ce que tu veux dire <em>(facultatif, en vrac, en français)</em></span>
+      <textarea name="elements" rows="4" maxlength="4000"
+                placeholder="Tes raisons à toi, une anecdote, un avis : Claude en fait la réponse. Ex. : la vie privée compte pour moi parce que…"></textarea></label>
     <button class="cta" type="submit">✍️ Faire répondre Claude</button>
   </form>
   {% endif %}
 </section>
 <script>
+  // Les questions et les éléments d'une demande passée, remis dans le formulaire.
+  document.querySelectorAll('[data-reposer]').forEach(b => b.addEventListener('click', () => {
+    const f = document.querySelector('.lt-qr-form');
+    if (!f) return;
+    const texte = id => document.getElementById(id).content.textContent;
+    f.querySelector('[name=questions]').value = texte('q-' + b.dataset.reposer);
+    const e = f.querySelector('[name=elements]');
+    e.value = texte('e-' + b.dataset.reposer);
+    e.focus();
+  }));
   document.querySelectorAll('[data-copier]').forEach(b => b.addEventListener('click', async () => {
     const texte = [...document.getElementById(b.dataset.copier).querySelectorAll('p')]
       .map(p => p.textContent).join('\n\n');

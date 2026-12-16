@@ -89,6 +89,9 @@ class QuestionsCandidature(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     questions = db.Column(db.Text, default="")        # le texte collé
+    # Ce que Samuel veut dire, à lui : les questions d'opinion (« pourquoi la
+    # vie privée compte pour vous ? ») n'ont pas de réponse dans la fiche.
+    elements = db.Column(db.Text, default="")
     reponses = db.Column(db.Text, default="")          # JSON [{question, reponse}]
     notes = db.Column(db.Text, default="")
     # generation, prete, erreur

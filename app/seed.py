@@ -270,6 +270,13 @@ def ensure_lettre_langue():
         db.session.execute(sqltext(
             "ALTER TABLE cover_letters ADD COLUMN langue VARCHAR(2) DEFAULT 'fr'"))
         db.session.commit()
+    # Le même jour : ce que Samuel veut dire en réponse aux questions.
+    cols = [row[1] for row in
+            db.session.execute(sqltext("PRAGMA table_info(questions_candidature)"))]
+    if cols and "elements" not in cols:
+        db.session.execute(sqltext(
+            "ALTER TABLE questions_candidature ADD COLUMN elements TEXT DEFAULT ''"))
+        db.session.commit()
 
 
 def ensure_levees_petites_equipes():

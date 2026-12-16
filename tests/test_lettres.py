@@ -549,18 +549,21 @@ class LettresTest(unittest.TestCase):
                          {"question": "Why this role?", "reponse": "Because I build products."}],
             "notes": "Vérifie le préavis."}))
         r = self.client.post("/jobs/lettres/{}/questions".format(l.id), data={
-            "questions": "Pourquoi nous ?\nWhy this role? (500 characters)"})
+            "questions": "Pourquoi nous ?\nWhy this role? (500 characters)",
+            "elements": "Mes données restent chez moi."})
         self.assertEqual(r.status_code, 302)
         q = QuestionsCandidature.query.filter_by(lettre_id=l.id).one()
         self.assertEqual(q.etat, "prete", q.erreur)
         appel = str(self.claude.appels[-1]["messages"])
         self.assertIn("Why this role? (500 characters)", appel)
         self.assertIn("<ma_lettre>", appel)
+        self.assertIn("Mes données restent chez moi.", appel)
         page = self.client.get("/jobs/lettres/{}/questions".format(l.id)).get_data(as_text=True)
         self.assertIn("Parce que, le paiement.", page)          # tiret long retiré
         self.assertIn("Because I build products.", page)
         self.assertIn("Vérifie le préavis.", page)
         self.assertIn("data-copier", page)
+        self.assertIn("data-reposer", page)
         # Rien de collé : rien ne part.
         self.client.post("/jobs/lettres/{}/questions".format(l.id), data={"questions": "  "})
         self.assertEqual(QuestionsCandidature.query.count(), 1)

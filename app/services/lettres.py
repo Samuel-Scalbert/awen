@@ -715,15 +715,20 @@ QUESTIONS = """<offre>
 {questions}
 </questions_du_formulaire>
 
+<ce_que_samuel_veut_dire>
+{elements}
+</ce_que_samuel_veut_dire>
+
 Le formulaire de candidature de cette offre pose aussi ces questions. Réponds à chacune pour Samuel, en suivant la section « Les questions du formulaire » de tes consignes."""
 
 
-def poser_questions(lettre, texte):
+def poser_questions(lettre, texte, elements=""):
     """Enregistre les questions collées et lance les réponses ; None si vide."""
     texte = (texte or "").strip()
     if not texte:
         return None
-    q = QuestionsCandidature(lettre_id=lettre.id, questions=texte[:8000])
+    q = QuestionsCandidature(lettre_id=lettre.id, questions=texte[:8000],
+                             elements=(elements or "").strip()[:4000])
     db.session.add(q)
     db.session.commit()
     lancer(repondre_questions, q.id)
@@ -751,7 +756,8 @@ def repondre_questions(qid):
         demande = QUESTIONS.format(
             offre=lettre.offre.strip() or "(pas de texte d'offre)",
             lettre=_texte_final(lettre) if lettre.corps.strip() else "(pas encore de lettre)",
-            questions=q.questions)
+            questions=q.questions,
+            elements=(q.elements or "").strip() or "(rien : tire tout de la fiche et du CV)")
         data, _meta = _appel(_systeme(src), demande, SCHEMA_REPONSES,
                              current_app.config.get("LETTRE_EFFORT") or EFFORT)
     except LettreErreur as e:
