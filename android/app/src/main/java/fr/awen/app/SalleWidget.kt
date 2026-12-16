@@ -29,6 +29,17 @@ class SalleWidget : AppWidgetProvider() {
             Salle.ACTION_CHOISIR -> Salle.choisir(c, intent.getIntExtra(Salle.EXTRA_EXO, -1))
             Salle.ACTION_FIN_REPOS -> Salle.finDuRepos(c)
             Intent.ACTION_MY_PACKAGE_REPLACED -> relire(c)
+            Salle.ACTION_RELIRE -> relire(c)
+            Salle.ACTION_ANALYSER -> {
+                val fini = goAsync()
+                Thread {
+                    try {
+                        Salle.analyser(c)
+                    } finally {
+                        fini.finish()
+                    }
+                }.start()
+            }
             else -> super.onReceive(c, intent)
         }
     }

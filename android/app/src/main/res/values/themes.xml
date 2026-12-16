@@ -15,7 +15,7 @@
         <item name="android:gravity">center</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:fontFeatureSettings">tnum</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">17sp</item>
         <item name="android:textColor">@color/discret</item>
         <item name="android:background">@drawable/bloc_vide</item>
     </style>
@@ -27,7 +27,7 @@
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/texte_doux</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">15sp</item>
     </style>
     <style name="LigneDetail">
         <item name="android:layout_width">match_parent</item>
@@ -36,7 +36,7 @@
         <item name="android:maxLines">1</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:textColor">@color/discret</item>
-        <item name="android:textSize">10sp</item>
+        <item name="android:textSize">12sp</item>
     </style>
     <style name="LigneN">
         <item name="android:layout_width">wrap_content</item>
@@ -44,6 +44,51 @@
         <item name="android:layout_marginStart">6dp</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:textColor">@color/discret</item>
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Le mode emploi du widget. -->
+    <style name="Chiffre">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/texte</item>
+        <item name="android:textSize">38sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="ChiffreNom">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textColor">@color/discret</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="OffreTitre">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/texte</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="OffreSous">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/discret</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="OffreScore">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">10dp</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 </resources>

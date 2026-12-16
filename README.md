@@ -409,11 +409,19 @@ Le dossier `android/` construit l'application « Awen » pour le téléphone
 (Samsung S24 Ultra) : la page Awen dans une WebView, servie par Tailscale
 (le réseau local en secours), et le widget **Salle** de l'écran d'accueil.
 
-- **Le widget Salle** suit la séance en cours : l'exercice affiché (« ⇄ Autre »
-  passe au suivant pas fini quand la machine est prise ; toucher le nom ouvre
+- **Le widget Salle** (5 × 3 cases) suit la séance en cours : la séance
+  (séries faites, durée, barre), l'exercice affiché (série en cours, reps à
+  battre, charge, une case par série, la dernière fois ; toucher le nom ouvre
   Awen dessus), le chrono de récup (un toucher le lance ou l'arrête ; il
-  démarre aussi à chaque série validée, et le téléphone vibre à la fin), une
-  case par série, la barre de la séance.
+  démarre aussi à chaque série validée, et le téléphone vibre à la fin) et la
+  liste des exercices, à toucher pour en prendre un autre quand la machine est
+  prise.
+- **Hors séance, le même widget montre la recherche d'emploi** : les offres
+  récupérées aujourd'hui, celles qui attendent l'analyse de Claude, celles
+  retenues pour toi (sélection des 7 jours, sans « Pas pour moi » ni « J'ai
+  postulé »), les meilleures offres (un toucher ouvre la Sélection dessus) et
+  le bouton « Lancer l'analyse ». `GET /api/widget/emploi`,
+  `POST /api/widget/analyser` ; toucher l'en-tête relit les chiffres.
 - **Comment il suit.** La page de séance, ouverte dans l'application, appelle
   `window.AwenWidget` à chaque série (`static/js/seance.js`). Sinon, le widget
   lit `GET /api/widget/salle`, protégée par `WIDGET_API_KEY`.

@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le widget hors séance : la recherche d'emploi. Les trois chiffres, les
+     offres à regarder en premier, le bouton « Lancer l'analyse ». Même cadre
+     que widget_salle.xml ; dessiné par Salle.kt. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/racine"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_carte"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/tete"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.14"
+                android:text="RECHERCHE D'EMPLOI"
+                android:textColor="@color/accent"
+                android:textSize="14sp" />
+            <TextView
+                android:id="@+id/maj"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="↻"
+                android:textColor="@color/discret"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/chiffres"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+        <LinearLayout
+            android:id="@+id/recuperees_zone"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/recuperees" style="@style/Chiffre"
+                android:text="–" />
+            <TextView style="@style/ChiffreNom" android:text="récupérées auj." />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/pour_claude_zone"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/pour_claude" style="@style/Chiffre"
+                android:text="–" />
+            <TextView style="@style/ChiffreNom" android:text="pour Claude" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/pour_toi_zone"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/pour_toi" style="@style/Chiffre"
+                android:textColor="@color/accent"
+                android:text="–" />
+            <TextView style="@style/ChiffreNom" android:text="pour toi" />
+        </LinearLayout>
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="10dp"
+            android:background="@color/bord" />
+
+        <TextView
+            android:id="@+id/vide"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="Chargement…"
+            android:textColor="@color/discret"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/offres"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/o1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView android:id="@+id/o1_titre" style="@style/OffreTitre" />
+                <TextView android:id="@+id/o1_sous" style="@style/OffreSous" />
+            </LinearLayout>
+            <TextView android:id="@+id/o1_score" style="@style/OffreScore" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/o2"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView android:id="@+id/o2_titre" style="@style/OffreTitre" />
+                <TextView android:id="@+id/o2_sous" style="@style/OffreSous" />
+            </LinearLayout>
+            <TextView android:id="@+id/o2_score" style="@style/OffreScore" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/o3"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView android:id="@+id/o3_titre" style="@style/OffreTitre" />
+                <TextView android:id="@+id/o3_sous" style="@style/OffreSous" />
+            </LinearLayout>
+            <TextView android:id="@+id/o3_score" style="@style/OffreScore" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/o4"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView android:id="@+id/o4_titre" style="@style/OffreTitre" />
+                <TextView android:id="@+id/o4_sous" style="@style/OffreSous" />
+            </LinearLayout>
+            <TextView android:id="@+id/o4_score" style="@style/OffreScore" />
+        </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/analyser"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bouton"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:text="Lancer l'analyse"
+                android:textColor="@color/fond"
+                android:textSize="14sp" />
+            <TextView
+                android:id="@+id/dernier"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:maxLines="2"
+                android:textColor="@color/discret"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

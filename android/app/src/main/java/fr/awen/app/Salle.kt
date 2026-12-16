@@ -22,14 +22,19 @@ import java.net.URL
  * La séance arrive de deux côtés, sous la même forme (voir routes/widget.py) :
  * la page de séance ouverte dans l'application, par le pont JavaScript, à
  * chaque série ; et GET /api/widget/salle quand le widget se rafraîchit.
- * Le widget y ajoute deux choses à lui : l'exercice affiché (« Autre
- * exercice » quand la machine est prise) et la fin du repos en cours.
+ * Le widget y ajoute deux choses à lui : l'exercice affiché (touché dans
+ * la liste quand la machine est prise) et la fin du repos en cours.
+ *
+ * Sans séance, le même widget montre la recherche d'emploi (GET
+ * /api/widget/emploi) et lance l'analyse des offres (POST /api/widget/analyser).
  */
 object Salle {
     const val ACTION_CHRONO = "fr.awen.app.CHRONO"
     const val ACTION_CHOISIR = "fr.awen.app.CHOISIR"
     const val EXTRA_EXO = "exo"
     const val ACTION_FIN_REPOS = "fr.awen.app.FIN_REPOS"
+    const val ACTION_ANALYSER = "fr.awen.app.ANALYSER"
+    const val ACTION_RELIRE = "fr.awen.app.RELIRE"
 
     private const val PREFS = "salle"
 
@@ -45,6 +50,19 @@ object Salle {
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** La recherche d'emploi, à part : la fin d'une séance n'efface qu'elle. */
+    private fun prefsEmploi(c: Context) = c.getSharedPreferences("emploi", Context.MODE_PRIVATE)
+
+    private fun emploi(c: Context): JSONObject? =
+        prefsEmploi(c).getString("etat", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
+    private fun garderEmploi(c: Context, j: JSONObject) {
+        prefsEmploi(c).edit().putString("etat", j.toString())
+            .putLong("lu_le", System.currentTimeMillis()).apply()
+        // Une analyse tourne : revenir voir dans trois minutes.
+        if (j.optBoolean("en_cours")) relireDans(c, 3 * 60_000L)
+    }
 
     private fun series(a: org.json.JSONArray?): List<Serie> =
         if (a == null) emptyList()
@@ -116,6 +134,7 @@ object Salle {
         val p = prefs(c)
         if (s == null) {
             p.edit().clear().apply()
+            Api.emploi()?.let { garderEmploi(c, it) }
         } else {
             val e = p.edit().putString("seance", s.toString())
             if (p.getInt("seance_id", -1) != s.optInt("id")) {
@@ -147,6 +166,22 @@ object Salle {
         if (exercices(seance(c)).none { it.id == id }) return
         prefs(c).edit().putInt("focus", id).apply()
         dessiner(c)
+    }
+
+    /** Le bouton « Lancer l'analyse » : à appeler hors du fil principal. */
+    fun analyser(c: Context) {
+        prefsEmploi(c).edit().putBoolean("lancement", true).apply()
+        dessiner(c)
+        val j = Api.analyser()
+        prefsEmploi(c).edit().putBoolean("lancement", false).apply()
+        if (j != null) garderEmploi(c, j)
+        dessiner(c)
+    }
+
+    private fun relireDans(c: Context, ms: Long) {
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        am.setAndAllowWhileIdle(AlarmManager.RTC, System.currentTimeMillis() + ms,
+            action(c, ACTION_RELIRE, 4))
     }
 
     /** L'alarme de fin de repos : vibrer, et repasser en attente. */
@@ -202,6 +237,8 @@ object Salle {
         ids.forEach { am.updateAppWidget(it, v) }
     }
 
+    private fun pluriel(n: Int, mot: String) = "$n $mot" + if (n > 1) "s" else ""
+
     private fun mmss(s: Int) = "%d:%02d".format(s / 60, s % 60)
 
     /** 22,68 → « 22,7 » ; 41.0 → « 41 », comme sur la pile. */
@@ -223,32 +260,11 @@ object Salle {
     }
 
     private fun vue(c: Context): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_salle)
         val s = seance(c)
         val exos = exercices(s)
         val exo = focus(c, exos)
-
-        if (s == null || exo == null) {
-            v.setTextViewText(R.id.seance, "SALLE")
-            v.setTextViewText(R.id.compte, "Pas de séance en cours")
-            v.setViewVisibility(R.id.duree, View.GONE)
-            v.setViewVisibility(R.id.barre, View.INVISIBLE)
-            v.setTextViewText(R.id.nom, "Choisis ta séance")
-            v.setTextViewText(R.id.objectif, "Push, Pull ou Legs : touche pour ouvrir Awen")
-            v.setViewVisibility(R.id.chrono, View.GONE)
-            v.setViewVisibility(R.id.attente, View.VISIBLE)
-            v.setTextViewText(R.id.attente, "Awen")
-            v.setTextViewText(R.id.etiquette, "COMMENCER")
-            v.setViewVisibility(R.id.blocs, View.GONE)
-            v.setViewVisibility(R.id.avant, View.GONE)
-            v.setViewVisibility(R.id.liste, View.INVISIBLE)
-            v.setInt(R.id.racine, "setBackgroundResource", R.drawable.bg_carte)
-            val ouvrir = ouvrir(c, "/workouts/", 10)
-            v.setOnClickPendingIntent(R.id.racine, ouvrir)
-            v.setOnClickPendingIntent(R.id.zone_chrono, ouvrir)
-            v.setOnClickPendingIntent(R.id.tete, ouvrir)
-            return v
-        }
+        if (s == null || exo == null) return vueEmploi(c)
+        val v = RemoteViews(c.packageName, R.layout.widget_salle)
 
         // La séance : nom, séries, durée qui défile toute seule.
         val faites = s.optInt("faites")
@@ -371,6 +387,69 @@ object Salle {
         return v
     }
 
+    private val OFFRES = intArrayOf(R.id.o1, R.id.o2, R.id.o3, R.id.o4)
+    private val TITRES = intArrayOf(R.id.o1_titre, R.id.o2_titre, R.id.o3_titre, R.id.o4_titre)
+    private val SOUS = intArrayOf(R.id.o1_sous, R.id.o2_sous, R.id.o3_sous, R.id.o4_sous)
+    private val SCORES = intArrayOf(R.id.o1_score, R.id.o2_score, R.id.o3_score, R.id.o4_score)
+
+    /** Hors séance : les trois chiffres, les offres à regarder, le bouton. */
+    private fun vueEmploi(c: Context): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_emploi)
+        val j = emploi(c)
+        val lancement = prefsEmploi(c).getBoolean("lancement", false)
+        v.setOnClickPendingIntent(R.id.racine, ouvrir(c, "/jobs/?vue=selection", 20))
+        v.setOnClickPendingIntent(R.id.tete, action(c, ACTION_RELIRE, 21))
+
+        val enCours = lancement || j?.optBoolean("en_cours") == true
+        v.setTextViewText(R.id.analyser, if (enCours) "Analyse en cours…" else "Lancer l'analyse")
+        v.setInt(R.id.analyser, "setBackgroundResource",
+            if (enCours) R.drawable.bouton_attente else R.drawable.bouton)
+        v.setTextColor(R.id.analyser, if (enCours) ACCENT else FOND)
+        v.setOnClickPendingIntent(R.id.analyser, action(c, ACTION_ANALYSER, 22))
+
+        if (j == null) {
+            v.setViewVisibility(R.id.offres, View.GONE)
+            v.setViewVisibility(R.id.vide, View.VISIBLE)
+            v.setTextViewText(R.id.vide, "Awen ne répond pas encore : touche ↻ pour réessayer")
+            return v
+        }
+        v.setTextViewText(R.id.recuperees, j.optInt("recuperees").toString())
+        v.setTextViewText(R.id.pour_claude, j.optInt("pour_claude").toString())
+        v.setTextViewText(R.id.pour_toi, j.optInt("pour_toi").toString())
+        val lu = prefsEmploi(c).getLong("lu_le", 0)
+        v.setTextViewText(R.id.maj, if (lu > 0) "↻ " + java.text.SimpleDateFormat("HH:mm",
+            java.util.Locale.FRANCE).format(java.util.Date(lu)) else "↻")
+
+        val offres = j.optJSONArray("offres")
+        val n = offres?.length() ?: 0
+        v.setViewVisibility(R.id.offres, if (n == 0) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.vide, if (n == 0) View.VISIBLE else View.GONE)
+        v.setTextViewText(R.id.vide, "Rien à regarder pour l'instant")
+        OFFRES.forEachIndexed { i, ligne ->
+            val o = if (i < n) offres!!.getJSONObject(i) else null
+            v.setViewVisibility(ligne, if (o == null) View.GONE else View.VISIBLE)
+            if (o == null) return@forEachIndexed
+            v.setTextViewText(TITRES[i], o.optString("intitule"))
+            v.setTextViewText(SOUS[i], listOf(o.optString("entreprise"), o.optString("site"))
+                .filter { it.isNotBlank() }.joinToString(" · "))
+            v.setTextViewText(SCORES[i], if (o.isNull("score")) "" else o.optInt("score").toString())
+            v.setTextColor(SCORES[i], if (o.optString("verdict") == "postuler") ACCENT else DOUX)
+            v.setOnClickPendingIntent(ligne,
+                ouvrir(c, "/jobs/?vue=selection#collectee-${o.optInt("id")}", 30 + i))
+        }
+
+        val t = j.optJSONObject("dernier_tri")
+        v.setTextViewText(R.id.dernier, when {
+            t == null -> "Aucune analyse encore"
+            t.optString("etat") == "erreur" -> "${t.optString("debut")} : l'analyse a échoué"
+            t.optString("etat") == "en_cours" -> "Lancée le ${t.optString("debut")}"
+            else -> "${t.optString("debut")} : " + listOf(
+                pluriel(t.optInt("nouvelles"), "nouvelle"), pluriel(t.optInt("jugees"), "jugée"),
+                pluriel(t.optInt("retenues"), "retenue")).joinToString(", ")
+        })
+        return v
+    }
+
     private fun action(c: Context, a: String, code: Int): PendingIntent =
         PendingIntent.getBroadcast(c, code, Intent(c, SalleWidget::class.java).setAction(a),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -387,14 +466,20 @@ object Api {
     fun bases() = listOf(BuildConfig.AWEN_URL, BuildConfig.AWEN_URL_LAN).filter { it.isNotBlank() }
 
     fun salle(): JSONObject? = lire("/api/widget/salle")
+    fun emploi(): JSONObject? = lire("/api/widget/emploi")
+    fun analyser(): JSONObject? = lire("/api/widget/analyser", post = true)
 
-    private fun lire(chemin: String): JSONObject? {
+    private fun lire(chemin: String, post: Boolean = false): JSONObject? {
         for (base in bases()) {
             val r = runCatching {
                 val cx = URL(base.trimEnd('/') + chemin).openConnection() as HttpURLConnection
                 cx.connectTimeout = 3000
                 cx.readTimeout = 4000
                 cx.setRequestProperty("X-API-Key", BuildConfig.WIDGET_KEY)
+                if (post) {
+                    cx.requestMethod = "POST"
+                    cx.readTimeout = 15000
+                }
                 try {
                     if (cx.responseCode == 200) JSONObject(cx.inputStream.bufferedReader().readText()) else null
                 } finally {

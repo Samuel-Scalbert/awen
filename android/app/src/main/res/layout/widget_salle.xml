@@ -31,7 +31,7 @@
                 android:letterSpacing="0.14"
                 android:text="SALLE"
                 android:textColor="@color/accent"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
             <TextView
                 android:id="@+id/compte"
                 android:layout_width="0dp"
@@ -41,14 +41,14 @@
                 android:maxLines="1"
                 android:text="Chargement…"
                 android:textColor="@color/discret"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
             <Chronometer
                 android:id="@+id/duree"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum"
                 android:textColor="@color/discret"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <ProgressBar
@@ -91,16 +91,16 @@
                         android:maxLines="1"
                         android:text="Awen"
                         android:textColor="@color/texte"
-                        android:textSize="17sp" />
+                        android:textSize="21sp" />
                     <TextView
                         android:id="@+id/objectif"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:maxLines="1"
+                        android:maxLines="2"
                         android:text=""
                         android:textColor="@color/texte_doux"
-                        android:textSize="12sp" />
+                        android:textSize="15sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -118,7 +118,7 @@
                         android:fontFeatureSettings="tnum"
                         android:includeFontPadding="false"
                         android:textColor="@color/texte"
-                        android:textSize="68sp"
+                        android:textSize="76sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
                     <TextView
@@ -130,7 +130,7 @@
                         android:includeFontPadding="false"
                         android:text="▶"
                         android:textColor="@color/accent"
-                        android:textSize="58sp"
+                        android:textSize="64sp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/etiquette"
@@ -140,14 +140,14 @@
                         android:letterSpacing="0.16"
                         android:text=""
                         android:textColor="@color/discret"
-                        android:textSize="10sp" />
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <!-- Une case par série : les reps faites, ou celles à battre. -->
                 <LinearLayout
                     android:id="@+id/blocs"
                     android:layout_width="match_parent"
-                    android:layout_height="28dp"
+                    android:layout_height="34dp"
                     android:orientation="horizontal">
                 <TextView android:id="@+id/b1" style="@style/Bloc" />
                 <TextView android:id="@+id/b2" style="@style/Bloc" />
@@ -166,7 +166,7 @@
                     android:maxLines="1"
                     android:text=""
                     android:textColor="@color/discret"
-                    android:textSize="11sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <ImageView
@@ -190,7 +190,7 @@
                     android:letterSpacing="0.14"
                     android:text="EXERCICES"
                     android:textColor="@color/discret"
-                    android:textSize="10sp" />
+                    android:textSize="12sp" />
             <LinearLayout
                 android:id="@+id/r1"
                 android:layout_width="match_parent"
