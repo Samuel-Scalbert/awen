@@ -21,6 +21,7 @@ pytest                         # tests
 - `app/models/`, `app/services/` — donnees et logique metier
 - `app/templates/`, `app/static/` — Jinja2 et CSS/JS
 - `esp32/awen_ui/` — client embarque
+- `android/` — application Android (WebView + widget Salle) ; construire : README, « Application et widgets Android »
 - `scripts/` — deploiement, sauvegardes, GPU, et les outils partages ci-dessous
 
 ## Ce depot heberge les outils des autres projets

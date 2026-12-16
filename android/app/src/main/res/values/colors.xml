@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La palette d'origine d'Awen (static/css/style.css). -->
+<resources>
+    <color name="fond">#0F1115</color>
+    <color name="carte">#1A1E26</color>
+    <color name="bord">#262C38</color>
+    <color name="texte">#E6E6E6</color>
+    <color name="discret">#8B93A3</color>
+    <color name="accent">#6EE7B7</color>
+    <color name="accent_doux">#1F6EE7B7</color>
+</resources>

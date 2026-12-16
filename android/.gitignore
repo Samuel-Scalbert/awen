@@ -1,0 +1,10 @@
+# local.properties porte le chemin du SDK, les adresses du serveur et la clé
+# des widgets : jamais dans le dépôt (il est public).
+local.properties
+.gradle/
+build/
+app/build/
+.idea/
+*.iml
+captures/
+.kotlin/

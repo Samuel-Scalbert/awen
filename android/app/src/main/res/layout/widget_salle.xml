@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le widget « Salle » : l'exercice affiché, le chrono de récup, une case par
+     série, la barre de la séance. Dessiné par Salle.kt. Les vues sont celles
+     qu'un widget a le droit d'utiliser (pas de View nue : des ImageView). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/racine"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_carte"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/tete"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/nom"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="Pec fly / rear delt"
+                    android:textColor="@color/texte"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/sous"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="Pull · 7 / 20 séries"
+                    android:textColor="@color/discret"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/autre"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_pastille"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="7dp"
+                android:text="⇄ Autre"
+                android:textColor="@color/accent"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/zone_chrono"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <Chronometer
+                    android:id="@+id/chrono"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-condensed"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.04"
+                    android:textColor="@color/texte"
+                    android:textSize="54sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/attente"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-condensed"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:text="▶ 1:30"
+                    android:textColor="@color/accent"
+                    android:textSize="44sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/etiquette"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.18"
+                    android:text="TOUCHE POUR LANCER LA RÉCUP"
+                    android:textColor="@color/discret"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/blocs"
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:orientation="horizontal">
+
+            <ImageView android:id="@+id/b1" style="@style/Bloc" android:background="@drawable/bloc_plein" />
+            <ImageView android:id="@+id/b2" style="@style/Bloc" android:background="@drawable/bloc_plein" />
+            <ImageView android:id="@+id/b3" style="@style/Bloc" android:background="@drawable/bloc_vide" />
+            <ImageView android:id="@+id/b4" style="@style/Bloc" android:background="@drawable/bloc_vide" />
+            <ImageView android:id="@+id/b5" style="@style/Bloc" android:visibility="gone" />
+            <ImageView android:id="@+id/b6" style="@style/Bloc" android:visibility="gone" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/barre"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="10dp"
+            android:max="20"
+            android:progress="7"
+            android:progressBackgroundTint="@color/bord"
+            android:progressTint="@color/accent" />
+    </LinearLayout>
+</FrameLayout>

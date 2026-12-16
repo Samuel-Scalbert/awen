@@ -1,0 +1,7 @@
+# Copier en local.properties (hors git) et remplir.
+sdk.dir=C\:\\Users\\User\\AppData\\Local\\Android\\Sdk
+# Le serveur Awen par Tailscale, puis par le réseau local en secours.
+awen.url=http://server.example.ts.net:5000
+awen.url.lan=http://192.168.1.32:5000
+# La même valeur que WIDGET_API_KEY dans le .env du serveur.
+awen.widget.key=

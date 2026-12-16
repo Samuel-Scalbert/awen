@@ -22,6 +22,7 @@ Assistant personnel auto-hébergé pour reprendre la muscu, gérer le meal prep 
 - [Rappel de séance dans Google Agenda](#rappel-de-séance-dans-google-agenda)
 - [Bilan de la semaine](#bilan-de-la-semaine)
 - [Récaps de session Claude Code](#récaps-de-session-claude-code)
+- [Application et widgets Android](#application-et-widgets-android)
 - [Dépannage](#dépannage)
 - [Roadmap](#roadmap)
 - [Licence](#licence)
@@ -401,6 +402,33 @@ version suivie par git. Un widget PhoneBox **Command** par projet, toutes
 les 300 s (un seul bloc pour les trois est coupé en bas de l'écran) :
 `Invoke-RestMethod -Uri "http://192.168.1.32:5000/api/dev/board?projet=awen&key=<DEV_API_KEY>"`,
 puis `projet=ASVP_STATOR` et `projet=Keychain_Manon`.
+
+## Application et widgets Android
+
+Le dossier `android/` construit l'application « Awen » pour le téléphone
+(Samsung S24 Ultra) : la page Awen dans une WebView, servie par Tailscale
+(le réseau local en secours), et le widget **Salle** de l'écran d'accueil.
+
+- **Le widget Salle** suit la séance en cours : l'exercice affiché (« ⇄ Autre »
+  passe au suivant pas fini quand la machine est prise ; toucher le nom ouvre
+  Awen dessus), le chrono de récup (un toucher le lance ou l'arrête ; il
+  démarre aussi à chaque série validée, et le téléphone vibre à la fin), une
+  case par série, la barre de la séance.
+- **Comment il suit.** La page de séance, ouverte dans l'application, appelle
+  `window.AwenWidget` à chaque série (`static/js/seance.js`). Sinon, le widget
+  lit `GET /api/widget/salle`, protégée par `WIDGET_API_KEY`.
+
+Construire et installer, téléphone branché en USB (débogage activé) :
+
+```bash
+cd android
+cp local.properties.example local.properties   # puis remplir : SDK, adresses, clé
+JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" ./gradlew.bat assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`local.properties` reste hors git : il porte la clé des widgets, la même que
+`WIDGET_API_KEY` dans le `.env` du serveur.
 
 ## Déploiement serveur (Docker)
 

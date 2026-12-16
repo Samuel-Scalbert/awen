@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Une haltère, dans la zone sûre de l'icône adaptative (66 dp sur 108). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#6EE7B7"
+        android:pathData="M30,40h6a3,3 0 0,1 3,3v22a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-22a3,3 0 0,1 3,-3z
+                          M72,40h6a3,3 0 0,1 3,3v22a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-22a3,3 0 0,1 3,-3z
+                          M21,46h4a2,2 0 0,1 2,2v12a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-12a2,2 0 0,1 2,-2z
+                          M83,46h4a2,2 0 0,1 2,2v12a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-12a2,2 0 0,1 2,-2z
+                          M39,51h30v6h-30z" />
+</vector>

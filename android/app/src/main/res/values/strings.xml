@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Awen</string>
+    <string name="widget_salle">Awen · Salle</string>
+    <string name="widget_salle_desc">Le chrono de récup, tes séries et l\'exercice en cours.</string>
+</resources>

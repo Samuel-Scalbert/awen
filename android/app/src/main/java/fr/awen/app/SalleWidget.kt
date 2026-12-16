@@ -1,0 +1,32 @@
+package fr.awen.app
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.content.Intent
+
+/** Le widget « Salle » sur l'écran d'accueil. Toute la logique est dans Salle. */
+class SalleWidget : AppWidgetProvider() {
+
+    override fun onUpdate(c: Context, am: AppWidgetManager, ids: IntArray) {
+        // Dessiner tout de suite ce qu'on sait, puis demander au serveur.
+        Salle.dessiner(c)
+        val fini = goAsync()
+        Thread {
+            try {
+                Salle.rafraichir(c)
+            } finally {
+                fini.finish()
+            }
+        }.start()
+    }
+
+    override fun onReceive(c: Context, intent: Intent) {
+        when (intent.action) {
+            Salle.ACTION_CHRONO -> Salle.toucherChrono(c)
+            Salle.ACTION_AUTRE -> Salle.autre(c)
+            Salle.ACTION_FIN_REPOS -> Salle.finDuRepos(c)
+            else -> super.onReceive(c, intent)
+        }
+    }
+}

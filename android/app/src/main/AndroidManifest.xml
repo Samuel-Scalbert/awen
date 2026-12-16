@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- La fin du repos se sent dans la poche. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- La fin du repos tombe à la seconde : alarme exacte (installée hors
+         Play Store, la permission est accordée d'office). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Jarvis et la dictée, dans la page. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- usesCleartextTraffic : Awen se sert en HTTP, sur le réseau local et
+         Tailscale seulement ; l'application ne parle qu'à lui. -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.Awen"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".SalleWidget"
+            android:exported="true"
+            android:label="@string/widget_salle">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_salle_info" />
+        </receiver>
+    </application>
+</manifest>
