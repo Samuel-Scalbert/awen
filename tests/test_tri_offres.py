@@ -820,6 +820,12 @@ class TestPage(Base):
         self.assertIn("Lancer l'analyse", haut)
         self.assertIn('<dd class="tnum">{}</dd>'.format(n + 1), haut)
         self.assertIn("1 fichier pas encore lu", haut)
+        # Un lien du fichier déjà en base ne compte plus.
+        db.session.add(OffreCollectee(url=collecte_offres.releve_collectes()[0][0]["url"],
+                                      etat="jugee"))
+        db.session.commit()
+        b = job_matcher.a_analyser()
+        self.assertEqual((b["collectes"], b["deja_vues"], b["total"]), (n - 1, 1, n))
         self.assertIn("boîte non reliée", haut)
         self.assertNotIn("à midi", page)
         # Compter n'est pas lire : le fichier attend toujours le tri.

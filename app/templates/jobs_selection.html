@@ -107,9 +107,9 @@
     <dl class="jw-analyse-chiffres">
       <div><dt>À analyser</dt><dd class="tnum">{{ attente.total }}</dd></div>
       <div><dt>Collecte WTTJ</dt><dd class="tnum">{{ attente.collectes }}</dd>
-        <small class="muted">{% if attente.fichiers %}{{ attente.fichiers }} fichier{{ 's' if attente.fichiers > 1 }} pas encore lu{{ 's' if attente.fichiers > 1 }}{% else %}rien de nouveau{% endif %}</small></div>
+        <small class="muted">{% if attente.fichiers %}offres nouvelles dans {{ attente.fichiers }} fichier{{ 's' if attente.fichiers > 1 }} pas encore lu{{ 's' if attente.fichiers > 1 }}{% if attente.deja_vues %}, sans {{ attente.deja_vues }} déjà analysée{{ 's' if attente.deja_vues > 1 }}{% endif %}{% else %}rien de nouveau{% endif %}</small></div>
       <div><dt>Déjà collectées</dt><dd class="tnum">{{ attente.en_base }}</dd>
-        <small class="muted">en attente du jugement</small></div>
+        <small class="muted">dans Awen, pas encore jugées par Claude</small></div>
       <div><dt>Alertes mail</dt><dd class="mot">{{ 'au lancement' if attente.boite else '—' }}</dd>
         <small class="muted">{{ 'la boîte est relevée au clic' if attente.boite else 'boîte non reliée' }}</small></div>
     </dl>

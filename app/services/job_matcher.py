@@ -535,9 +535,16 @@ def a_analyser():
     except Exception:                         # un dossier illisible : pas de chiffre
         current_app.logger.exception("compte des collectes")
         offres, fichiers = [], []
+    # Un fichier relu en entier après une première lecture partielle (la
+    # collecte écrivait encore) repasse : ses liens déjà en base ne seront
+    # pas rejugés, ils ne comptent pas.
+    urls = [o["url"] for o in offres]
+    connues = {u for (u,) in db.session.query(OffreCollectee.url)
+               .filter(OffreCollectee.url.in_(urls))} if urls else set()
+    nouvelles = sum(1 for u in urls if u not in connues)
     en_base = en_attente()
-    return {"en_base": en_base, "collectes": len(offres),
-            "fichiers": len(fichiers), "total": en_base + len(offres),
+    return {"en_base": en_base, "collectes": nouvelles, "deja_vues": len(urls) - nouvelles,
+            "fichiers": len(fichiers), "total": en_base + nouvelles,
             "boite": collecte_offres.boite_reliee()}
 
 
