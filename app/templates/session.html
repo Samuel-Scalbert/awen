@@ -13,6 +13,7 @@
 #}
 <div class="seance" id="seance" data-mode="{{ mode }}"
      data-workout="{{ workout.id }}"
+     data-focus="{{ workout.focus }}"
      data-log="{{ url_for('workout.log_set', workout_id=workout.id) }}"
      data-note="{{ url_for('workout.save_note', workout_id=workout.id) }}"
      data-delete="{{ url_for('workout.delete_set', set_id=0) }}"

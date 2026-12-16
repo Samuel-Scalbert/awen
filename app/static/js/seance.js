@@ -216,6 +216,31 @@
     return null;
   }
 
+  /* ---------- le widget Android ----------
+     Dans l'application Android « Awen » (dossier android/), la page reçoit
+     window.AwenWidget : chaque changement lui est envoyé, et le widget de
+     l'écran d'accueil suit la séance sans interroger le serveur. Dans un
+     navigateur, rien ne se passe. Même forme que GET /api/widget/salle. */
+  const bridge = window.AwenWidget;
+  // fin : la séance est finie ou annulée ; passe : le repos vient d'être
+  // passé (sinon le widget garde le plus tardif des deux chronos).
+  function widget(fin, passe) {
+    if (!bridge) return;
+    try {
+      if (fin) { bridge.fin(); return; }
+      const st = load();
+      const { done, planned } = tally();
+      bridge.etat(JSON.stringify({
+        id: +R.workout, seance: R.focus, mode: MODE,
+        focus: st.focus ? +st.focus : null,
+        deadline: deadline > Date.now() ? deadline : 0,
+        faites: done, prevues: planned, passe: !!passe,
+        exercices: cards.map((c) => ({ id: +c.id, nom: c.data.name,
+          faites: c.data.done.length, prevues: c.data.sets, repos: c.data.rest })),
+      }));
+    } catch (e) { console.error("[séance] widget :", e); }
+  }
+
   /* ---------- la carte et l'en-tête ---------- */
   // Séries faites (sans compter le surplus), prévues, et notées en tout.
   function tally() {
@@ -248,6 +273,7 @@
                                  : "Aucune série notée";
     }
     if (bar) bar.style.width = (planned ? Math.round(100 * done / planned) : 0) + "%";
+    widget();
   }
 
   function select(id, scroll) {
@@ -260,6 +286,7 @@
     });
     if (empty) empty.hidden = !!shown;
     save({ focus: shown ? shown.id : null });
+    widget();
     if (shown && scroll) {
       const top = shown.panel.getBoundingClientRect().top;
       if (top < 0 || top > window.innerHeight * 0.55) {
@@ -551,9 +578,10 @@
     save({ deadline });
     timer.hidden = false;
     clearInterval(iv); iv = setInterval(tick, 250); tick();
+    widget();
   }
-  document.getElementById("timer-plus").onclick = () => { deadline += 30000; save({ deadline }); tick(); };
-  document.getElementById("timer-skip").onclick = () => { deadline = Date.now(); tick(); };
+  document.getElementById("timer-plus").onclick = () => { deadline += 30000; save({ deadline }); tick(); widget(); };
+  document.getElementById("timer-skip").onclick = () => { deadline = Date.now(); tick(); widget(false, true); };
 
   /* ---------- notes : sauvegarde automatique ---------- */
   async function saveNote(textarea, exerciseId, stateEl) {
@@ -656,6 +684,14 @@
     // normale, le premier commencé puis le premier à faire. En reprise et en
     // plyo, rien d'ouvert d'office : choisir EST le geste.
     let focus = st.focus && byId(st.focus) ? st.focus : null;
+    // Le widget a demandé un exercice (« Autre exercice », la machine est
+    // prise) : c'est un geste, il passe devant celui qu'on avait quitté.
+    // L'adresse est nettoyée, pour qu'un rechargement n'y revienne pas.
+    const asked = new URLSearchParams(location.search).get("exo");
+    if (asked && byId(asked)) {
+      focus = asked;
+      history.replaceState(null, "", location.pathname);
+    }
     if (!focus && cards.length) {
       const started = cards.find((c) => c.data.done.length > 0 && c.data.done.length < c.data.sets);
       const todo = cards.find((c) => c.data.done.length < c.data.sets);
@@ -709,10 +745,11 @@
     if (now - armedAt < 700) { e.preventDefault(); return; }
     finish.querySelector('input[type="hidden"][name="confirme"]').value = "1";
     forget();
+    widget(true);
   });
   finishUndo.addEventListener("click", unarm);
   const cancel = document.querySelector("form.cancel");
-  if (cancel) cancel.addEventListener("submit", (e) => { if (!e.defaultPrevented) forget(); });
+  if (cancel) cancel.addEventListener("submit", (e) => { if (!e.defaultPrevented) { forget(); widget(true); } });
 
   start();
 })();

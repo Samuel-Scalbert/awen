@@ -25,6 +25,9 @@ class Config:
     # (scripts/dev-recap.ps1) et relus par PhoneBox. Sans clé, les routes
     # /api/dev restent fermées.
     DEV_API_KEY = os.getenv("DEV_API_KEY", "")
+    # Les widgets Android (routes/widget.py, dossier android/). Sans clé,
+    # les routes /api/widget restent fermées.
+    WIDGET_API_KEY = os.getenv("WIDGET_API_KEY", "")
     DEV_RECAP_DIR = os.getenv("DEV_RECAP_DIR", str(BASE_DIR / "data" / "dev-recaps"))
     # Jarvis. Ollama tourne sur l'hote, pas dans le conteneur : lui
     # passer le GPU demanderait nvidia-container-toolkit pour un gain

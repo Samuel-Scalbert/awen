@@ -42,6 +42,7 @@ def create_app(config_class=Config):
     from .routes.dev import bp as dev_bp
     from .routes.projets import bp as projets_bp
     from .routes.couleurs import bp as couleurs_bp
+    from .routes.widget import bp as widget_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(workout_bp)
@@ -56,6 +57,7 @@ def create_app(config_class=Config):
     app.register_blueprint(dev_bp)
     app.register_blueprint(projets_bp)
     app.register_blueprint(couleurs_bp)
+    app.register_blueprint(widget_bp)
 
     # Les couleurs choisies sur cet appareil (cookie), pour base.html.
     from .services import couleurs
