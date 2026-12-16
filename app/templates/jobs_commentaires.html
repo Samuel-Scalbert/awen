@@ -1,7 +1,7 @@
 {# L'onglet Commentaires : Samuel dit si les offres jugées par Claude lui
    conviennent, et pourquoi. Ses avis vont au tri suivant, dans les leçons du
    skill job-matcher (services/job_matcher.py, lecons()). Inclus par jobs.html. #}
-{% macro offre(o) %}
+{% macro offre(o, sorts) %}
 <article class="jw-com-offre{% if o.site %} site-{{ o.site.code }}{% endif %}{% if o.avis %} avis-{{ o.avis }}{% endif %}" id="avis-{{ o.id }}">
   <div class="jw-com-tete">
     <div class="jw-com-titre">
@@ -22,6 +22,8 @@
   {% set raison = o.d.fit if o.verdict in ('postuler', 'considerer') else o.motif_affiche %}
   {% if raison %}<p class="muted jw-com-raison">{{ raison }}</p>{% endif %}
 
+  {% set s = sorts.get(o.id) %}
+  <p class="jw-com-sort {{ s[0] if s }}" aria-live="polite">{% if s %}{{ s[1] }}{% endif %}</p>
   <form method="post" action="{{ url_for('jobs.offre_avis', offre_id=o.id) }}" class="jw-com-form">
     <input type="hidden" name="retour" value="commentaires">
     <textarea name="motif" rows="2" maxlength="800"
@@ -32,9 +34,8 @@
       <button type="submit" name="avis" value="pas_pour_moi"
               class="btn small{{ ' actif non' if o.avis == 'pas_pour_moi' else ' btn-ghost' }}">👎 Pas pour moi</button>
       {% if o.avis == 'postule' %}<span class="jw-chip verdict go">✅ Tu as postulé</span>{% endif %}
-      {% if o.avis %}
-      <button type="submit" name="avis" value="" class="btn small btn-ghost jw-com-retirer">Retirer mon avis</button>
-      {% endif %}
+      <a class="btn small btn-ghost" href="{{ url_for('jobs.offre_discussion', offre_id=o.id) }}">🗨️ Demander à Claude</a>
+      <button type="submit" name="avis" value="" class="btn small btn-ghost jw-com-retirer"{% if not o.avis %} hidden{% endif %}>Retirer mon avis</button>
     </div>
   </form>
 </article>
@@ -50,17 +51,60 @@
 
   <h3 class="jw-com-h">À qualifier <span class="n tnum">{{ a_qualifier|length }}</span></h3>
   {% for o in a_qualifier %}
-  {{ offre(o) }}
+  {{ offre(o, sorts) }}
   {% else %}
   <p class="muted">Tout est qualifié. Les prochaines offres arriveront avec la prochaine analyse.</p>
   {% endfor %}
+
+  <details class="jw-section jw-com-lecons">
+    <summary>Ce que Claude relira à la prochaine analyse</summary>
+    <p class="muted">Le texte exact qu'il reçoit avec ses consignes : les
+      15 dernières erreurs que tu as corrigées, puis les 15 derniers avis
+      d'accord que tu as commentés. Les plus anciens sortent de la liste.</p>
+    <pre class="jw-com-lecons-texte">{{ lecons }}</pre>
+  </details>
 
   {% if qualifiees %}
   <details class="jw-section jw-com-faites"{% if not a_qualifier %} open{% endif %}>
     <summary>Déjà qualifiées <span class="n tnum">{{ qualifiees|length }}</span></summary>
     {% for o in qualifiees %}
-    {{ offre(o) }}
+    {{ offre(o, sorts) }}
     {% endfor %}
   </details>
   {% endif %}
 </section>
+
+<script>
+  // L'avis s'enregistre sans recharger : la page ne saute plus vers « Déjà
+  // qualifiées », et l'offre dit tout de suite ce que deviendra l'avis.
+  document.querySelectorAll('.jw-com-form').forEach(form => {
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const bouton = ev.submitter, carte = form.closest('.jw-com-offre');
+      const data = new FormData(form);
+      data.set('avis', bouton ? bouton.value : '');
+      const ligne = carte.querySelector('.jw-com-sort');
+      ligne.className = 'jw-com-sort'; ligne.textContent = 'Enregistrement…';
+      try {
+        const r = await fetch(form.action, {method: 'POST', body: data, headers: {'X-Awen': 'avis'}});
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        ligne.className = 'jw-com-sort ' + j.sorte;
+        ligne.textContent = j.avis ? '✓ Enregistré. ' + j.phrase + '.' : 'Avis retiré.';
+        carte.className = carte.className.replace(/ avis-\S+/g, '') + (j.avis ? ' avis-' + j.avis : '');
+        form.querySelectorAll('button[name=avis]').forEach(b => {
+          b.classList.remove('actif', 'non'); b.classList.add('btn-ghost');
+          if (b.value && b.value === j.avis) {
+            b.classList.remove('btn-ghost'); b.classList.add('actif');
+            if (j.avis === 'pas_pour_moi') b.classList.add('non');
+          }
+        });
+        form.querySelector('.jw-com-retirer').hidden = !j.avis;
+        document.querySelectorAll('.jw-com-h .n, .jw-tabs a.active .n')
+          .forEach(n => n.textContent = j.restantes);
+      } catch (e) {
+        ligne.textContent = "Pas enregistré : le serveur n'a pas répondu. Réessaie.";
+      }
+    });
+  });
+</script>

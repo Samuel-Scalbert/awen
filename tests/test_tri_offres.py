@@ -625,6 +625,75 @@ class TestJugement(Base):
         self.assertIn("Déjà qualifiées", page)
         # Le liseré de la carte de Sélection suit le site.
         self.assertIn('site-linkedin" id="collectee-{}"'.format(a.id), sel)
+        # Les cartes mènent au commentaire et à la discussion.
+        self.assertIn('vue=commentaires#avis-{}'.format(a.id), sel)
+        self.assertIn('/jobs/offres/{}/discussion'.format(a.id), sel)
+
+    def test_avis_sans_recharger_et_son_sort(self):
+        """L'onglet enregistre en arrière-plan et dit ce que deviendra l'avis."""
+        a = OffreCollectee(url="https://x.example/a", intitule="PO Santé", entreprise="Clinique",
+                           etat="jugee", verdict="postuler", score=75, lue=True,
+                           jugee_le=datetime.now())
+        b = OffreCollectee(url="https://x.example/b", intitule="Data PM", entreprise="Fintech",
+                           etat="jugee", verdict="ecarter", jugee_le=datetime.now(),
+                           motif="« 6 ans » exigés.")
+        db.session.add_all([a, b])
+        db.session.commit()
+        client = self.app.test_client()
+        url = "/jobs/offres/{}/avis"
+        j = client.post(url.format(a.id), data={"avis": "bonne"}, headers={"X-Awen": "avis"}).get_json()
+        self.assertEqual((j["avis"], j["sorte"], j["restantes"]), ("bonne", "muet", 1))
+        j = client.post(url.format(a.id), data={"avis": "bonne", "motif": "Le secteur me parle."},
+                        headers={"X-Awen": "avis"}).get_json()
+        self.assertEqual(j["sorte"], "a_relire")
+        j = client.post(url.format(b.id), data={"avis": "bonne"}, headers={"X-Awen": "avis"}).get_json()
+        self.assertEqual(j["sorte"], "a_relire")
+        self.assertIn("il s'était trompé", j["phrase"])
+        # Une analyse finie après l'avis : il a été relu.
+        db.session.add(TriOffres(etat="fini", debut=datetime.now() + timedelta(seconds=5)))
+        db.session.commit()
+        self.assertEqual(job_matcher.sort_des_avis([a])[a.id][0], "relu")
+        page = client.get("/jobs/?vue=commentaires").get_data(as_text=True)
+        self.assertIn("Ce que Claude relira à la prochaine analyse", page)
+        self.assertIn("Le secteur me parle.", page)
+
+    def test_discussion(self):
+        """Samuel demande l'avis du skill sur une offre ; la réponse arrive
+        en arrière-plan, avec l'annonce, le jugement et les échanges."""
+        o = OffreCollectee(url="https://x.example/po", intitule="PO Data", entreprise="Assureur",
+                           etat="jugee", verdict="considerer", score=58, lue=True,
+                           texte="Vous maîtrisez SQL et les rituels Scrum.",
+                           jugee_le=datetime.now(),
+                           analyse=json.dumps({"fit": "Bon socle data.", "friction": "Jamais PO."}))
+        db.session.add(o)
+        db.session.commit()
+        client = self.app.test_client()
+        vus = []
+
+        def faux_appel(system, user, schema, effort):
+            vus.append((system, user))
+            return {"reponse": "Tu ne fabules pas.\n\nMais SQL, tu l'as."}, {}
+
+        fils = []
+        with mock.patch.object(job_matcher, "_appel", side_effect=faux_appel), \
+                mock.patch.object(job_matcher, "moteur", return_value="abonnement"), \
+                mock.patch.object(job_matcher, "systeme", return_value="SKILL"), \
+                mock.patch.object(job_matcher.threading, "Thread",
+                                  side_effect=lambda target, daemon: fils.append(target) or mock.Mock()):
+            r = client.post("/jobs/offres/{}/discussion".format(o.id),
+                            data={"question": "Je n'ai pas les compétences ?"})
+            self.assertTrue(r.headers["Location"].endswith("/discussion#fin"))
+            page = client.get("/jobs/offres/{}/discussion".format(o.id)).get_data(as_text=True)
+            self.assertIn("Claude relit l'annonce", page)
+            fils[0]()
+        system, user = vus[0]
+        self.assertIn("<mode>discussion</mode>", user)
+        self.assertIn("Vous maîtrisez SQL", user)
+        self.assertIn("Friction : Jamais PO.", user)
+        self.assertIn("Je n'ai pas les compétences ?", user)
+        page = client.get("/jobs/offres/{}/discussion".format(o.id)).get_data(as_text=True)
+        self.assertIn("<p>Tu ne fabules pas.</p><p>Mais SQL, tu l&#39;as.</p>", page)
+        self.assertIn("Demander à Claude", page)
 
 
     def test_j_ai_postule(self):

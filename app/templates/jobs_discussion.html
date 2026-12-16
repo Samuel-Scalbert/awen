@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{# Discuter d'une offre avec le skill job-matcher qui l'a jugée (16/12/2026).
+   La question part à Claude en arrière-plan ; la page se recharge seule tant
+   que la réponse n'est pas arrivée. Voir services/job_matcher.py, discuter(). #}
+{% block title %}{{ o.intitule or 'Offre' }} | Awen{% endblock %}
+{% block content %}
+<p class="jw-disc-retour"><a href="{{ url_for('jobs.daily_jobs', vue='commentaires') }}#avis-{{ o.id }}">← Commentaires</a>
+  · <a href="{{ url_for('jobs.daily_jobs') }}">Sélection</a></p>
+
+<article class="jw-com-offre jw-disc-offre{% if o.site %} site-{{ o.site.code }}{% endif %}">
+  <div class="jw-com-tete">
+    <div class="jw-com-titre">
+      <a href="{{ o.url }}" target="_blank" rel="noopener noreferrer">{{ o.intitule or 'Offre sans intitulé' }}</a>
+      {% if o.entreprise %}<span class="muted">· {{ o.entreprise }}</span>{% endif %}
+    </div>
+    {% if o.lue and o.verdict in ('postuler', 'considerer') %}<span class="jw-rank tnum">{{ o.score }}</span>{% endif %}
+  </div>
+  <div class="jw-chips">
+    {% if o.site %}<span class="jw-chip site site-{{ o.site.code }}">{{ o.site.label }}</span>{% endif %}
+    {% if o.verdict in ('postuler', 'considerer') %}
+    <span class="jw-chip verdict {{ 'go' if o.verdict == 'postuler' else 'maybe' }}">Claude : {{ o.verdict_label|lower }}</span>
+    {% elif o.verdict %}<span class="jw-chip">Claude : écartée</span>{% endif %}
+  </div>
+  {% if o.d.fit %}<p class="jw-com-raison"><b>Fit.</b> {{ o.d.fit }}</p>{% endif %}
+  {% if o.d.friction %}<p class="jw-com-raison"><b>Friction.</b> {{ o.d.friction }}</p>{% endif %}
+  {% if o.motif_affiche %}<p class="jw-com-raison"><b>Écartée.</b> {{ o.motif_affiche }}</p>{% endif %}
+</article>
+
+<section class="jw-disc">
+  {% for e in echanges %}
+  <div class="jw-disc-q"><p>{{ e.question }}</p></div>
+  {% if e.etat == 'fini' %}
+  <div class="jw-disc-r">{% for para in e.reponse.split('\n\n') %}<p>{{ para }}</p>{% endfor %}</div>
+  {% elif e.etat == 'erreur' %}
+  <div class="jw-alert warn"><p>Pas de réponse : {{ e.erreur }}</p></div>
+  {% else %}
+  <div class="jw-disc-r attente"><p>Claude relit l'annonce et ton profil… (une à deux minutes)</p></div>
+  {% endif %}
+  {% else %}
+  <p class="muted">Demande à Claude ce que tu veux sur cette offre. Il la relit
+    avec ta fiche profil, ton CV et son propre jugement, et te répond franchement.</p>
+  {% endfor %}
+  <span id="fin"></span>
+
+  {% if attente %}
+  <script>setTimeout(() => location.reload(), 10000);</script>
+  {% else %}
+  <form method="post" class="jw-disc-form" action="{{ url_for('jobs.offre_question', offre_id=o.id) }}">
+    <textarea name="question" rows="3" maxlength="2000" required
+              placeholder="Par exemple : je ne me sens pas les qualités pour ce poste, est-ce que je fabule ?"></textarea>
+    {% if not echanges %}
+    <div class="jw-disc-idees">
+      {% for idee in ["Je ne me sens pas d'avoir les compétences : est-ce que je fabule, ou il me manque vraiment quelque chose ?",
+                      "Qu'est-ce qui me manque vraiment pour ce poste, et est-ce que ça se rattrape vite ?",
+                      "Comment je présente mon parcours pour cette entreprise ?"] %}
+      <button type="button" class="btn small btn-ghost" data-idee="{{ idee }}">{{ idee }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <button type="submit" class="btn">Demander à Claude</button>
+  </form>
+  <script>
+    document.querySelectorAll('[data-idee]').forEach(b => b.addEventListener('click', () => {
+      const t = document.querySelector('.jw-disc-form textarea');
+      t.value = b.dataset.idee; t.focus();
+    }));
+  </script>
+  {% endif %}
+</section>
+{% endblock %}

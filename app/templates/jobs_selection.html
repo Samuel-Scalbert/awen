@@ -87,6 +87,8 @@
     {% else %}
     <a class="btn small btn-ghost" href="{{ url_for('jobs.letters', offre=o.ref) }}">✍️ Écrire la lettre</a>
     {% endif %}
+    <a class="btn small btn-ghost" href="{{ url_for('jobs.daily_jobs', vue='commentaires') }}#avis-{{ o.id }}">💬 Commenter</a>
+    <a class="btn small btn-ghost" href="{{ url_for('jobs.offre_discussion', offre_id=o.id) }}">🗨️ Demander à Claude</a>
     {{ avis_boutons(o) }}
   </footer>
 </article>

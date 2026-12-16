@@ -1649,6 +1649,33 @@ html[data-schema="clair"] .jw-com-offre { --ton: var(--site, var(--border-strong
 .jw-com-boutons .btn.actif { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .jw-com-boutons .btn.actif.non { background: var(--danger); border-color: var(--danger); color: var(--bg); }
 .jw-com-retirer { margin-left: auto; }
+.jw-com-retirer[hidden] { display: none; }
+.jw-com-offre { scroll-margin-top: 5rem; }
+.jw-com-sort { margin: 0 0 var(--s-2); font-size: .85rem; color: var(--muted); }
+.jw-com-sort:empty { display: none; }
+.jw-com-sort.relu, .jw-com-sort.a_relire { color: var(--accent); }
+.jw-com-sort.muet, .jw-com-sort.ancien { color: var(--warn); }
+.jw-com-lecons { margin: var(--s-4) 0; }
+.jw-com-lecons-texte {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: .82rem;
+  max-height: 24rem;
+  overflow: auto;
+}
+/* La discussion avec le skill, sur une offre. */
+.jw-disc-retour { margin: 0 0 var(--s-3); }
+.jw-disc { margin-top: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
+.jw-disc-q, .jw-disc-r { padding: var(--s-3) var(--s-4); border-radius: var(--r-lg); max-width: 46rem; }
+.jw-disc-q { align-self: flex-end; background: var(--accent-soft); border: 1px solid var(--accent-ring); }
+.jw-disc-r { background: var(--card); border: 1px solid var(--border); }
+.jw-disc-r.attente { color: var(--muted); font-style: italic; }
+.jw-disc-q p, .jw-disc-r p { margin: 0; }
+.jw-disc-r p + p { margin-top: var(--s-2); }
+.jw-disc-form textarea { width: 100%; font: inherit; resize: vertical; }
+.jw-disc-form { display: flex; flex-direction: column; gap: var(--s-2); align-items: flex-start; }
+.jw-disc-idees { display: flex; flex-direction: column; gap: var(--s-2); }
+.jw-disc-idees .btn { text-align: left; white-space: normal; }
 
 /* Carte d'offre */
 .jw-offer {

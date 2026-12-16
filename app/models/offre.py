@@ -120,3 +120,20 @@ class TriOffres(db.Model):
     nb_retenues = db.Column(db.Integer, default=0)
     # Ce que la collecte Welcome to the Jungle a signalé (session expirée…).
     problemes = db.Column(db.Text, default="")
+
+
+class EchangeOffre(db.Model):
+    """Une question de Samuel sur une offre, et la réponse du skill
+    job-matcher (16/12/2026). Les échanges d'une offre forment une
+    discussion : chacun est relu avec les précédents."""
+    __tablename__ = "echanges_offres"
+
+    id = db.Column(db.Integer, primary_key=True)
+    offre_id = db.Column(db.Integer, db.ForeignKey("offres_collectees.id"),
+                         nullable=False, index=True)
+    question = db.Column(db.Text, nullable=False)
+    reponse = db.Column(db.Text, default="")
+    etat = db.Column(db.String(10), default="en_cours")     # en_cours, fini, erreur
+    erreur = db.Column(db.Text, default="")
+    pose_le = db.Column(db.DateTime, default=datetime.now)
+    repondu_le = db.Column(db.DateTime)

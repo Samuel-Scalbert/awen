@@ -30,7 +30,7 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 
-from ..models import OffreCollectee, OffreRattrapee, TriOffres, db
+from ..models import EchangeOffre, OffreCollectee, OffreRattrapee, TriOffres, db
 from . import collecte_offres
 from .lettres import CV, FICHE, LettreErreur, _appel, _lire, _texte_html, moteur
 
@@ -114,15 +114,17 @@ def consignes():
             else texte).strip()
 
 
-def lecons():
-    """Ce que Samuel a dit des offres déjà jugées, en lignes courtes.
+def _lecons():
+    """Ce que Samuel a dit des offres déjà jugées : (lignes, {offre_id: sorte}).
 
     D'abord les erreurs à ne pas refaire : une offre où son avis contredit le
-    verdict du tri, et une offre que l'ancienne veille avait écartée et qu'il
-    a rattrapée. Puis les avis d'accord qu'il a commentés (onglet
-    Commentaires de la page Jobs) : son commentaire dit ce qui compte pour lui.
+    verdict du tri (sorte « erreur »), et une offre que l'ancienne veille
+    avait écartée et qu'il a rattrapée. Puis les avis d'accord qu'il a
+    commentés (onglet Commentaires de la page Jobs, sorte « accord ») : son
+    commentaire dit ce qui compte pour lui. Les plus récents d'abord, dans la
+    limite de LECONS_MAX et ACCORDS_MAX : les plus anciens ne sont plus relus.
     """
-    out = []
+    out, ids = [], {}
     contraires = (OffreCollectee.query
                   .filter(OffreCollectee.avis != "", OffreCollectee.verdict != "")
                   .order_by(OffreCollectee.avis_le.desc()).limit(40))
@@ -138,6 +140,7 @@ def lecons():
             "assez bonne pour y postuler" if o.avis == "postule"
             else "bonne" if bonne else "pas pour lui",
             " : « {} »".format(o.avis_motif.strip()) if o.avis_motif.strip() else ""))
+        ids[o.id] = "erreur"
         if len(out) >= LECONS_MAX:
             break
     for r in OffreRattrapee.query.order_by(OffreRattrapee.id.desc()).limit(10):
@@ -156,12 +159,48 @@ def lecons():
         accords.append("- {}, {} : tu l'avais {}, Samuel est d'accord : « {} »".format(
             o.intitule or "?", o.entreprise or "?",
             "retenue" if retenue else "écartée", " ".join(o.avis_motif.split())[:300]))
+        ids[o.id] = "accord"
         if len(accords) >= ACCORDS_MAX:
             break
     if accords:
         out.append("\nSes avis d'accord, avec ce qui a compté pour lui :")
         out += accords
-    return "\n".join(out) or "Aucune pour l'instant."
+    return out, ids
+
+
+def lecons():
+    """Les leçons, telles que le tri les relit dans le bloc <lecons>."""
+    return "\n".join(_lecons()[0]) or "Aucune pour l'instant."
+
+
+def sort_des_avis(offres):
+    """Pour chaque offre qui a un avis, ce qu'il deviendra : {id: (sorte, phrase)}.
+
+    sorte : « relu » (déjà lu par une analyse, et relu par les suivantes),
+    « a_relire » (sera lu à la prochaine), « muet » (avis d'accord sans
+    commentaire : rien à apprendre), « ancien » (sorti des leçons, trop vieux).
+    """
+    _, ids = _lecons()
+    tri = (TriOffres.query.filter_by(etat="fini")
+           .order_by(TriOffres.id.desc()).first())
+    out = {}
+    for o in offres:
+        if not o.avis or not o.verdict:
+            continue
+        if o.id in ids:
+            if tri is not None and o.avis_le and o.avis_le <= tri.debut:
+                out[o.id] = ("relu", "Relu par l'analyse du {:%d/%m à %Hh%M}, "
+                             "et par les suivantes".format(tri.debut))
+            else:
+                out[o.id] = ("a_relire", "Claude le relira à la prochaine analyse"
+                             + (" : il s'était trompé" if ids[o.id] == "erreur" else ""))
+        elif (o.verdict in ("postuler", "considerer")) == (o.avis in ("bonne", "postule")) \
+                and not (o.avis_motif or "").strip():
+            out[o.id] = ("muet", "Tu es d'accord avec Claude : sans commentaire, "
+                         "il n'a rien à en apprendre")
+        else:
+            out[o.id] = ("ancien", "Trop ancien : il ne fait plus partie des avis relus")
+    return out
 
 
 SYSTEME = """{consignes}
@@ -540,3 +579,122 @@ def commande(sans_mails, sans_claude):
     for x in (tri.message, tri.problemes):
         if x:
             click.echo(x)
+
+
+# --------------------------------------------------------------------------
+# La discussion sur une offre (16/12/2026)
+#
+# Samuel pose une question sur une offre déjà jugée (« je ne me sens pas les
+# qualités : est-ce que je fabule ? ») ; le skill y répond avec les mêmes
+# sources que pour le tri, l'annonce, son propre jugement et les échanges
+# précédents. Voir la rubrique « Quand Samuel discute d'une offre » du skill.
+
+SCHEMA_DISCUSSION = {
+    "type": "object",
+    "properties": {"reponse": {"type": "string"}},
+    "required": ["reponse"],
+    "additionalProperties": False,
+}
+ECHANGES_RELUS = 8
+DELAI_ECHANGE = timedelta(minutes=15)
+
+
+def echanges(o):
+    """La discussion d'une offre, la plus ancienne question d'abord. Un
+    échange resté « en cours » trop longtemps a été interrompu."""
+    liste = (EchangeOffre.query.filter_by(offre_id=o.id)
+             .order_by(EchangeOffre.id).all())
+    for e in liste:
+        if e.etat == "en_cours" and datetime.now() - e.pose_le > DELAI_ECHANGE:
+            e.etat, e.erreur = "erreur", "Interrompu : repose ta question."
+            db.session.commit()
+    return liste
+
+
+def _message_discussion(o, precedents, question):
+    d = o.details
+    jugement = "\n".join(x for x in (
+        "Verdict : {}{}".format(o.verdict or "aucun",
+                                " ({}/100)".format(o.score) if o.score else ""),
+        "Motif de l'écart : " + o.motif if o.motif else "",
+        "Fit : " + d["fit"] if d.get("fit") else "",
+        "Friction : " + d["friction"] if d.get("friction") else "",
+        "Angle : " + d["angle"] if d.get("angle") else "",
+        "Grille : " + ", ".join("{} {}".format(k, v) for k, v in d["grille"].items())
+        if d.get("grille") else "",
+        "Avis de Samuel : {}{}".format(o.avis, " : « {} »".format(o.avis_motif)
+                                       if o.avis_motif else "") if o.avis else "",
+    ) if x)
+    annonce = (o.texte or "")[:TEXTE_LOT] if o.lue else \
+        "Annonce non lue. Ce qu'en disait l'alerte : " + (o.indice or "rien")
+    fil = "\n\n".join("Samuel : {}\nToi : {}".format(e.question, e.reponse)
+                       for e in precedents[-ECHANGES_RELUS:])
+    return """<mode>discussion</mode>
+
+<offre site="{site}">
+Intitulé : {intitule}
+Entreprise : {entreprise}
+Lieu : {lieu}
+Lien : {url}
+
+{annonce}
+</offre>
+
+<ton_jugement>
+{jugement}
+</ton_jugement>
+
+<discussion>
+{fil}
+</discussion>
+
+<question>
+{question}
+</question>""".format(site=_attr(collecte_offres_site(o)), intitule=o.intitule or "?",
+                       entreprise=o.entreprise or "?", lieu=o.lieu or "?", url=o.url,
+                       annonce=annonce, jugement=jugement or "(pas encore jugée)",
+                       fil=fil or "(première question)", question=question)
+
+
+def repondre(echange_id):
+    """Demande la réponse à Claude. Tourne dans un fil, avec le contexte de l'appli."""
+    e = db.session.get(EchangeOffre, echange_id)
+    if e is None:
+        return
+    o = db.session.get(OffreCollectee, e.offre_id)
+    precedents = [x for x in EchangeOffre.query.filter_by(offre_id=o.id, etat="fini")
+                  .order_by(EchangeOffre.id) if x.id != e.id]
+    try:
+        if moteur() is None:
+            raise LettreErreur("Claude n'est pas relié (CLAUDE_CODE_OAUTH_TOKEN vide).")
+        data, _usage = _appel(systeme(), _message_discussion(o, precedents, e.question),
+                              SCHEMA_DISCUSSION,
+                              current_app.config.get("TRI_OFFRES_EFFORT") or "medium")
+        e.reponse = (data.get("reponse") or "").strip() or "(réponse vide)"
+        e.etat = "fini"
+    except (LettreErreur, TriErreur) as err:
+        e.etat, e.erreur = "erreur", str(err)
+    e.repondu_le = datetime.now()
+    db.session.commit()
+
+
+def discuter(o, question):
+    """Pose la question et lance la réponse en arrière-plan. Renvoie l'échange,
+    ou None si la question est vide ou qu'une réponse est déjà attendue."""
+    question = (question or "").strip()[:2000]
+    if not question or any(e.etat == "en_cours" for e in echanges(o)):
+        return None
+    e = EchangeOffre(offre_id=o.id, question=question)
+    db.session.add(e)
+    db.session.commit()
+    app = current_app._get_current_object()
+
+    def tache(eid=e.id):
+        with app.app_context():
+            try:
+                repondre(eid)
+            finally:
+                db.session.remove()
+
+    threading.Thread(target=tache, daemon=True).start()
+    return e

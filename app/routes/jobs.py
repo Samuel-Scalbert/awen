@@ -405,10 +405,12 @@ def daily_jobs():
                        len(commentaires["a_qualifier"]))
     if vue == "commentaires":
         # Samuel qualifie les offres jugées : ses avis vont au tri suivant.
+        qualifiees = [_carte(o) for o in commentaires["qualifiees"]]
         return render_template(
             "jobs.html", reports=reports, vue=vue, onglets=onglets,
             a_qualifier=[_carte(o) for o in commentaires["a_qualifier"]],
-            qualifiees=[_carte(o) for o in commentaires["qualifiees"]],
+            qualifiees=qualifiees, sorts=job_matcher.sort_des_avis(qualifiees),
+            lecons=job_matcher.lecons(),
             jours_commentaires=job_matcher.JOURS_COMMENTAIRES)
     if reports and vue not in ("selection", "commentaires"):
         banner = freshness(reports)
@@ -486,11 +488,35 @@ def offre_avis(offre_id):
     o = db.session.get(OffreCollectee, offre_id) or abort(404)
     job_matcher.donner_avis(o, request.form.get("avis", ""),
                             request.form.get("motif", ""))
+    if request.headers.get("X-Awen") == "avis":
+        # L'onglet Commentaires enregistre sans recharger : la page ne saute
+        # pas, et il dit tout de suite ce que deviendra l'avis.
+        sorte, phrase = job_matcher.sort_des_avis([o]).get(o.id, ("", ""))
+        return jsonify(avis=o.avis, motif=o.avis_motif, sorte=sorte, phrase=phrase,
+                       restantes=len(job_matcher.a_commenter()["a_qualifier"]))
     if request.form.get("retour") == "commentaires":
         return redirect(url_for("jobs.daily_jobs", vue="commentaires")
                         + "#avis-{}".format(o.id))
     return redirect(url_for("jobs.daily_jobs", vue="selection")
                     + "#collectee-{}".format(o.id))
+
+
+@bp.route("/offres/<int:offre_id>/discussion")
+def offre_discussion(offre_id):
+    """Discuter d'une offre avec le skill qui l'a jugée."""
+    o = db.session.get(OffreCollectee, offre_id) or abort(404)
+    echanges = job_matcher.echanges(o)
+    return render_template("jobs_discussion.html", o=_carte(o), echanges=echanges,
+                           attente=any(e.etat == "en_cours" for e in echanges),
+                           sort=job_matcher.sort_des_avis([o]).get(o.id))
+
+
+@bp.route("/offres/<int:offre_id>/discussion", methods=["POST"])
+def offre_question(offre_id):
+    o = db.session.get(OffreCollectee, offre_id) or abort(404)
+    if job_matcher.discuter(o, request.form.get("question", "")) is None:
+        flash("Pose une question, ou attends la réponse à la précédente.")
+    return redirect(url_for("jobs.offre_discussion", offre_id=o.id, _anchor="fin"))
 
 
 @bp.route("/rattraper", methods=["POST"])
