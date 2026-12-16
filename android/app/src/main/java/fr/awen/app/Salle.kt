@@ -27,23 +27,40 @@ import java.net.URL
  */
 object Salle {
     const val ACTION_CHRONO = "fr.awen.app.CHRONO"
-    const val ACTION_AUTRE = "fr.awen.app.AUTRE"
+    const val ACTION_CHOISIR = "fr.awen.app.CHOISIR"
+    const val EXTRA_EXO = "exo"
     const val ACTION_FIN_REPOS = "fr.awen.app.FIN_REPOS"
 
     private const val PREFS = "salle"
 
-    class Exo(val id: Int, val nom: String, val faites: Int, val prevues: Int, val repos: Int) {
+    class Serie(val reps: Int, val v: Double)
+
+    class Exo(
+        val id: Int, val nom: String, val faites: Int, val prevues: Int, val repos: Int,
+        val secondes: Boolean, val charge: Double?, val assist: Boolean,
+        val series: List<Serie>, val avant: List<Serie>, val avantLe: String,
+        val objectifs: List<Int>,
+    ) {
         val fini get() = prevues in 1..faites
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private fun series(a: org.json.JSONArray?): List<Serie> =
+        if (a == null) emptyList()
+        else (0 until a.length()).map { a.getJSONObject(it).let { s -> Serie(s.optInt("reps"), s.optDouble("v", 0.0)) } }
+
     private fun exercices(seance: JSONObject?): List<Exo> {
         val a = seance?.optJSONArray("exercices") ?: return emptyList()
         return (0 until a.length()).map {
             val e = a.getJSONObject(it)
-            Exo(e.getInt("id"), e.optString("nom"), e.optInt("faites"),
-                e.optInt("prevues"), e.optInt("repos", 60))
+            val obj = e.optJSONArray("objectifs")
+            Exo(e.getInt("id"), e.optString("nom"), e.optInt("faites"), e.optInt("prevues"),
+                e.optInt("repos", 60), e.optString("unite") == "sec",
+                if (e.isNull("charge")) null else e.optDouble("charge"),
+                e.optBoolean("assist"), series(e.optJSONArray("series")),
+                series(e.optJSONArray("avant")), e.optString("avant_le"),
+                if (obj == null) emptyList() else (0 until obj.length()).map { i -> obj.optInt(i) })
         }
     }
 
@@ -125,14 +142,10 @@ object Salle {
         dessiner(c)
     }
 
-    /** « Autre exercice » : le suivant pas encore fini, dans l'ordre du programme. */
-    fun autre(c: Context) {
-        val exos = exercices(seance(c))
-        val actuel = focus(c, exos) ?: return
-        val i = exos.indexOf(actuel)
-        val suivant = (1 until exos.size).map { exos[(i + it) % exos.size] }
-            .firstOrNull { !it.fini } ?: return
-        prefs(c).edit().putInt("focus", suivant.id).apply()
+    /** Un exercice touché dans la liste : la machine est prise, on en fait un autre. */
+    fun choisir(c: Context, id: Int) {
+        if (exercices(seance(c)).none { it.id == id }) return
+        prefs(c).edit().putInt("focus", id).apply()
         dessiner(c)
     }
 
@@ -167,6 +180,17 @@ object Salle {
     // Le dessin
 
     private val BLOCS = intArrayOf(R.id.b1, R.id.b2, R.id.b3, R.id.b4, R.id.b5, R.id.b6)
+    private val LIGNES = intArrayOf(R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5, R.id.r6, R.id.r7, R.id.r8)
+    private val NOMS = intArrayOf(R.id.r1_nom, R.id.r2_nom, R.id.r3_nom, R.id.r4_nom,
+        R.id.r5_nom, R.id.r6_nom, R.id.r7_nom, R.id.r8_nom)
+    private val NOMBRES = intArrayOf(R.id.r1_n, R.id.r2_n, R.id.r3_n, R.id.r4_n,
+        R.id.r5_n, R.id.r6_n, R.id.r7_n, R.id.r8_n)
+
+    private const val ACCENT = 0xFF6EE7B7.toInt()
+    private const val FOND = 0xFF0F1115.toInt()
+    private const val TEXTE = 0xFFE6E6E6.toInt()
+    private const val DOUX = 0xFFA8B0BF.toInt()
+    private const val DISCRET = 0xFF8B93A3.toInt()
 
     fun dessiner(c: Context) {
         val am = AppWidgetManager.getInstance(c)
@@ -178,6 +202,24 @@ object Salle {
 
     private fun mmss(s: Int) = "%d:%02d".format(s / 60, s % 60)
 
+    /** 22,68 → « 22,7 » ; 41.0 → « 41 », comme sur la pile. */
+    private fun kg(v: Double): String {
+        val r = Math.round(v * 10) / 10.0
+        return if (r == Math.floor(r)) r.toLong().toString() else r.toString().replace('.', ',')
+    }
+
+    /** « 13-12-12-12 à 22,7 kg », ou série par série si la charge a bougé. */
+    private fun ecrire(series: List<Serie>, secondes: Boolean): String {
+        if (series.isEmpty()) return ""
+        val u = if (secondes) " s" else ""
+        val charges = series.map { kg(it.v) }.distinct()
+        return when {
+            series.all { it.v <= 0.0 } -> series.joinToString("-") { "${it.reps}" } + u
+            charges.size == 1 -> series.joinToString("-") { "${it.reps}" } + u + " à " + charges[0] + " kg"
+            else -> series.joinToString(" · ") { "${it.reps}×${kg(it.v)}" }
+        }
+    }
+
     private fun vue(c: Context): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_salle)
         val s = seance(c)
@@ -185,15 +227,19 @@ object Salle {
         val exo = focus(c, exos)
 
         if (s == null || exo == null) {
-            v.setTextViewText(R.id.nom, "Pas de séance en cours")
-            v.setTextViewText(R.id.sous, "Touche pour en commencer une")
-            v.setViewVisibility(R.id.autre, View.GONE)
+            v.setTextViewText(R.id.seance, "SALLE")
+            v.setTextViewText(R.id.compte, "Pas de séance en cours")
+            v.setViewVisibility(R.id.duree, View.GONE)
+            v.setViewVisibility(R.id.barre, View.INVISIBLE)
+            v.setTextViewText(R.id.nom, "Choisis ta séance")
+            v.setTextViewText(R.id.objectif, "Push, Pull ou Legs : touche pour ouvrir Awen")
             v.setViewVisibility(R.id.chrono, View.GONE)
             v.setViewVisibility(R.id.attente, View.VISIBLE)
             v.setTextViewText(R.id.attente, "Awen")
-            v.setTextViewText(R.id.etiquette, "SALLE")
+            v.setTextViewText(R.id.etiquette, "COMMENCER")
             v.setViewVisibility(R.id.blocs, View.GONE)
-            v.setViewVisibility(R.id.barre, View.GONE)
+            v.setViewVisibility(R.id.avant, View.GONE)
+            v.setViewVisibility(R.id.liste, View.INVISIBLE)
             v.setInt(R.id.racine, "setBackgroundResource", R.drawable.bg_carte)
             val ouvrir = ouvrir(c, "/workouts/", 10)
             v.setOnClickPendingIntent(R.id.racine, ouvrir)
@@ -202,23 +248,41 @@ object Salle {
             return v
         }
 
+        // La séance : nom, séries, durée qui défile toute seule.
         val faites = s.optInt("faites")
         val prevues = s.optInt("prevues")
-        val toutFini = exos.all { it.fini }
-        v.setTextViewText(R.id.nom, if (toutFini) "Séance bouclée" else exo.nom)
-        v.setTextViewText(R.id.sous, "%s · %d / %d séries".format(s.optString("seance"), faites, prevues))
-        v.setOnClickPendingIntent(R.id.tete, ouvrir(c, "/workouts/session?exo=${exo.id}", 11))
+        v.setTextViewText(R.id.seance, s.optString("seance").uppercase())
+        v.setTextViewText(R.id.compte, "%d / %d séries".format(faites, prevues))
+        val debut = s.optLong("debut")
+        if (debut > 0) {
+            v.setViewVisibility(R.id.duree, View.VISIBLE)
+            v.setChronometer(R.id.duree,
+                SystemClock.elapsedRealtime() - (System.currentTimeMillis() - debut), "⏱ %s", true)
+        } else {
+            v.setViewVisibility(R.id.duree, View.GONE)
+        }
+        v.setViewVisibility(R.id.barre, View.VISIBLE)
+        v.setProgressBar(R.id.barre, prevues.coerceAtLeast(1), faites.coerceAtMost(prevues), false)
         v.setOnClickPendingIntent(R.id.racine, ouvrir(c, "/workouts/session", 12))
 
-        val autres = exos.count { !it.fini && it.id != exo.id }
-        v.setViewVisibility(R.id.autre, if (autres > 0) View.VISIBLE else View.GONE)
-        v.setOnClickPendingIntent(R.id.autre, action(c, ACTION_AUTRE, 1))
+        // L'exercice affiché : la série en cours, ce qu'il y a à battre.
+        val n = exo.faites
+        val unite = if (exo.secondes) "s" else "reps"
+        val charge = exo.charge?.let { kg(it) + if (exo.assist) " kg d'assist." else " kg" }
+        v.setTextViewText(R.id.nom, exo.nom)
+        v.setTextViewText(R.id.objectif, when {
+            exo.fini -> listOfNotNull("Terminé : " + ecrire(exo.series, exo.secondes)).joinToString()
+            n < exo.objectifs.size ->
+                listOfNotNull("Série ${n + 1}/${exo.prevues}", "à battre ${exo.objectifs[n]} $unite", charge)
+                    .joinToString(" · ")
+            else -> listOfNotNull("Série ${n + 1}/${exo.prevues}", charge).joinToString(" · ")
+        })
+        v.setOnClickPendingIntent(R.id.tete, ouvrir(c, "/workouts/session?exo=${exo.id}", 11))
 
-        // Le chrono : un compte à rebours que le lanceur fait tourner seul,
-        // sans réveiller l'application chaque seconde.
+        // Le chrono : un compte à rebours que le lanceur fait tourner seul.
         val p = prefs(c)
-        val deadline = p.getLong("deadline", 0)
-        val reste = deadline - System.currentTimeMillis()
+        val reste = p.getLong("deadline", 0) - System.currentTimeMillis()
+        val reparti = p.getBoolean("reparti", false)
         if (reste > 0) {
             v.setViewVisibility(R.id.attente, View.GONE)
             v.setViewVisibility(R.id.chrono, View.VISIBLE)
@@ -230,22 +294,71 @@ object Salle {
             v.setViewVisibility(R.id.chrono, View.GONE)
             v.setViewVisibility(R.id.attente, View.VISIBLE)
             v.setTextViewText(R.id.attente, "▶ " + mmss(exo.repos))
-            v.setTextViewText(R.id.etiquette,
-                if (p.getBoolean("reparti", false)) "C'EST REPARTI" else "TOUCHE POUR LANCER LA RÉCUP")
+            v.setTextViewText(R.id.etiquette, when {
+                exo.fini -> "EXERCICE BOUCLÉ"
+                reparti -> "C'EST REPARTI · SÉRIE ${n + 1}"
+                else -> "LANCER LA RÉCUP"
+            })
             v.setInt(R.id.racine, "setBackgroundResource",
-                if (p.getBoolean("reparti", false)) R.drawable.bg_carte_go else R.drawable.bg_carte)
+                if (reparti && !exo.fini) R.drawable.bg_carte_go else R.drawable.bg_carte)
         }
         v.setOnClickPendingIntent(R.id.zone_chrono, action(c, ACTION_CHRONO, 2))
 
-        // Une case par série prévue de l'exercice affiché.
+        // Une case par série : les reps faites, la suivante entourée, les
+        // autres avec ce qu'il y a à battre.
         v.setViewVisibility(R.id.blocs, View.VISIBLE)
         BLOCS.forEachIndexed { i, id ->
-            v.setViewVisibility(id, if (i < exo.prevues.coerceAtMost(BLOCS.size)) View.VISIBLE else View.GONE)
-            v.setInt(id, "setBackgroundResource",
-                if (i < exo.faites) R.drawable.bloc_plein else R.drawable.bloc_vide)
+            val visible = i < exo.prevues.coerceIn(1, BLOCS.size)
+            v.setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+            if (!visible) return@forEachIndexed
+            val faite = exo.series.getOrNull(i)
+            val but = exo.objectifs.getOrNull(i)
+            when {
+                faite != null -> {
+                    v.setTextViewText(id, "${faite.reps}")
+                    v.setTextColor(id, FOND)
+                    v.setInt(id, "setBackgroundResource", R.drawable.bloc_plein)
+                }
+                i == n -> {
+                    v.setTextViewText(id, but?.toString() ?: "•")
+                    v.setTextColor(id, ACCENT)
+                    v.setInt(id, "setBackgroundResource", R.drawable.bloc_suivant)
+                }
+                else -> {
+                    v.setTextViewText(id, but?.toString() ?: "")
+                    v.setTextColor(id, DISCRET)
+                    v.setInt(id, "setBackgroundResource", R.drawable.bloc_vide)
+                }
+            }
         }
-        v.setViewVisibility(R.id.barre, View.VISIBLE)
-        v.setProgressBar(R.id.barre, prevues.coerceAtLeast(1), faites.coerceAtMost(prevues), false)
+
+        // La dernière fois.
+        if (exo.avant.isNotEmpty()) {
+            v.setViewVisibility(R.id.avant, View.VISIBLE)
+            v.setTextViewText(R.id.avant,
+                (if (exo.avantLe.isNotBlank()) "Le ${exo.avantLe} : " else "Dernière fois : ") +
+                    ecrire(exo.avant, exo.secondes))
+        } else {
+            v.setViewVisibility(R.id.avant, View.VISIBLE)
+            v.setTextViewText(R.id.avant, "Première fois sur cet exercice")
+        }
+
+        // La liste : l'exercice affiché surligné, les finis cochés.
+        v.setViewVisibility(R.id.liste, View.VISIBLE)
+        LIGNES.forEachIndexed { i, ligne ->
+            val e = exos.getOrNull(i)
+            v.setViewVisibility(ligne, if (e == null) View.GONE else View.VISIBLE)
+            if (e == null) return@forEachIndexed
+            val actif = e.id == exo.id
+            v.setTextViewText(NOMS[i], (if (e.fini) "✓ " else "") + e.nom)
+            v.setTextColor(NOMS[i], when { actif -> ACCENT; e.fini -> DISCRET; else -> DOUX })
+            v.setTextViewText(NOMBRES[i], "${e.faites}/${e.prevues}")
+            v.setTextColor(NOMBRES[i], if (actif) ACCENT else DISCRET)
+            v.setInt(ligne, "setBackgroundResource", if (actif) R.drawable.ligne_active else R.drawable.ligne)
+            v.setOnClickPendingIntent(ligne, PendingIntent.getBroadcast(c, 100 + i,
+                Intent(c, SalleWidget::class.java).setAction(ACTION_CHOISIR).putExtra(EXTRA_EXO, e.id),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
         return v
     }
 

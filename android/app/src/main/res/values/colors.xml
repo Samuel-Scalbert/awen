@@ -6,6 +6,8 @@
     <color name="bord">#262C38</color>
     <color name="texte">#E6E6E6</color>
     <color name="discret">#8B93A3</color>
+    <color name="texte_doux">#A8B0BF</color>
+    <color name="enfonce">#12151C</color>
     <color name="accent">#6EE7B7</color>
     <color name="accent_doux">#1F6EE7B7</color>
 </resources>

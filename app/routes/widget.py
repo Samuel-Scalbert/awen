@@ -14,7 +14,7 @@ import hmac
 
 from flask import Blueprint, abort, current_app, jsonify, request, url_for
 
-from .workout import _current_workout, _mode, exercises_for
+from .workout import _cards, _current_workout, _mode
 
 bp = Blueprint("widget", __name__, url_prefix="/api/widget")
 
@@ -29,22 +29,34 @@ def _check_key():
         abort(401)
 
 
+def exercice(d):
+    """Un exercice tel que le widget le montre, depuis les données d'une carte
+    de séance (`data` de workout._card, ou data-card dans la page)."""
+    return {
+        "id": d["id"], "nom": d["name"], "faites": len(d["done"]),
+        "prevues": d["sets"], "repos": d["rest"], "unite": d["kind"],
+        "charge": d["target"], "assist": d["assist"],
+        "series": [{"reps": s["reps"], "v": s["v"]} for s in d["done"]],
+        "avant": [{"reps": s["reps"], "v": s["v"]} for s in d["prev"]],
+        "avant_le": d["prevDate"],
+        "objectifs": [g["reps"] for g in d["goals"]],
+    }
+
+
 def etat_seance(workout):
     """La séance comme le widget la montre. Même forme que ce que la page de
     séance envoie par le pont JavaScript : le widget ne distingue pas les deux.
 
     Les séries en plus (au-delà du nombre prévu) ne remplissent pas la barre,
-    comme le compteur de la page.
+    comme le compteur de la page. `debut` en millisecondes depuis 1970, pour
+    la durée de la séance.
     """
-    exercices = []
-    for pe in exercises_for(workout.focus):
-        faites = sum(1 for s in workout.sets if s.program_exercise_id == pe.id)
-        exercices.append({"id": pe.id, "nom": pe.name, "faites": faites,
-                          "prevues": pe.sets or 0, "repos": pe.rest_sec or 60})
+    exercices = [exercice(c["data"]) for c in _cards(workout)]
     return {
         "id": workout.id,
         "seance": workout.focus,
         "mode": _mode(workout.focus),
+        "debut": int(workout.date.timestamp() * 1000),
         "exercices": exercices,
         "faites": sum(min(e["faites"], e["prevues"]) for e in exercices),
         "prevues": sum(e["prevues"] for e in exercices),

@@ -231,12 +231,18 @@
       const st = load();
       const { done, planned } = tally();
       bridge.etat(JSON.stringify({
-        id: +R.workout, seance: R.focus, mode: MODE,
+        id: +R.workout, seance: R.focus, mode: MODE, debut: +R.debut,
         focus: st.focus ? +st.focus : null,
         deadline: deadline > Date.now() ? deadline : 0,
         faites: done, prevues: planned, passe: !!passe,
-        exercices: cards.map((c) => ({ id: +c.id, nom: c.data.name,
-          faites: c.data.done.length, prevues: c.data.sets, repos: c.data.rest })),
+        exercices: cards.map((c) => {
+          const d = c.data;
+          return { id: +c.id, nom: d.name, faites: d.done.length, prevues: d.sets,
+            repos: d.rest, unite: d.kind, charge: d.target, assist: d.assist,
+            series: d.done.map((s) => ({ reps: s.reps, v: s.v })),
+            avant: d.prev.map((s) => ({ reps: s.reps, v: s.v })),
+            avant_le: d.prevDate, objectifs: (d.goals || []).map((g) => g.reps) };
+        }),
       }));
     } catch (e) { console.error("[séance] widget :", e); }
   }

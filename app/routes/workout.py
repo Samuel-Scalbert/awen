@@ -267,7 +267,9 @@ def _card(pe, done, prev, note, vise=None, graphique=None):
     }
 
 
-def _render(workout):
+def _cards(workout):
+    """Les cartes des exercices de la séance : la page de séance et le widget
+    Android (routes/widget.py) les lisent toutes les deux."""
     exercises = exercises_for(workout.focus)
     logged = {pe.id: [] for pe in exercises}
     for s in sorted(workout.sets, key=lambda s: (s.set_number or 0, s.id)):
@@ -286,8 +288,12 @@ def _render(workout):
             pe, logged[pe.id], previous.get(pe.id), notes.get(pe.id, ""),
             objectif.objectif(pe, pts, bilan) if force else None,
             objectif.graphique(pe, pts) if force else None))
+    return cards
+
+
+def _render(workout):
     return render_template("session.html", workout=workout,
-                           mode=_mode(workout.focus), cards=cards,
+                           mode=_mode(workout.focus), cards=_cards(workout),
                            info=SEANCE_INFO.get(workout.focus, ""))
 
 

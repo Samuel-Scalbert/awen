@@ -24,7 +24,7 @@ class SalleWidget : AppWidgetProvider() {
     override fun onReceive(c: Context, intent: Intent) {
         when (intent.action) {
             Salle.ACTION_CHRONO -> Salle.toucherChrono(c)
-            Salle.ACTION_AUTRE -> Salle.autre(c)
+            Salle.ACTION_CHOISIR -> Salle.choisir(c, intent.getIntExtra(Salle.EXTRA_EXO, -1))
             Salle.ACTION_FIN_REPOS -> Salle.finDuRepos(c)
             else -> super.onReceive(c, intent)
         }

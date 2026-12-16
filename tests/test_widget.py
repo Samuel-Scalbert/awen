@@ -73,6 +73,11 @@ class WidgetTest(unittest.TestCase):
         self.assertEqual(s["faites"], premier.sets)
         self.assertEqual(s["prevues"], sum(pe.sets or 0 for pe in exos))
         self.assertEqual(j["url"], "/workouts/session")
+        # Ce que le widget affiche de l'exercice : séries, objectif, début.
+        self.assertEqual([x["reps"] for x in e["series"]], [10] * (premier.sets + 1))
+        self.assertEqual(len(e["objectifs"]), premier.sets)
+        self.assertEqual((e["avant"], e["avant_le"]), ([], ""))
+        self.assertEqual(s["debut"], int(w.date.timestamp() * 1000))
 
     def test_la_page_porte_le_pont(self):
         w = Workout(focus="Pull", completed=False, date=datetime.now())
