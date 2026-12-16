@@ -248,9 +248,20 @@ def letter_questions(lettre_id):
 @bp.route("/lettres/<int:lettre_id>/questions", methods=["POST"])
 def letter_questions_ask(lettre_id):
     lettre = db.session.get(CoverLetter, lettre_id) or abort(404)
-    lettres_svc.poser_questions(lettre, request.form.get("questions", ""),
-                                request.form.get("elements", ""))
+    lettres_svc.poser_questions(lettre, zip(request.form.getlist("question"),
+                                            request.form.getlist("commentaire")))
     return redirect(url_for("jobs.letter_questions", lettre_id=lettre.id) + "#fin")
+
+
+@bp.route("/lettres/<int:lettre_id>/questions/<int:qid>/<int:n>", methods=["POST"])
+def letter_question_redo(lettre_id, qid, n):
+    """Le commentaire de Samuel sur une réponse, et une nouvelle version."""
+    q = db.session.get(QuestionsCandidature, qid)
+    if q is None or q.lettre_id != lettre_id:
+        abort(404)
+    lettres_svc.refaire_reponse(q, n, request.form.get("commentaire", ""))
+    return redirect(url_for("jobs.letter_questions", lettre_id=lettre_id)
+                    + "#r-{}-{}".format(qid, n))
 
 
 @bp.route("/lettres/<int:lettre_id>/pdf", methods=["POST"])

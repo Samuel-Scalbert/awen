@@ -715,20 +715,40 @@ QUESTIONS = """<offre>
 {questions}
 </questions_du_formulaire>
 
-<ce_que_samuel_veut_dire>
-{elements}
-</ce_que_samuel_veut_dire>
+{consigne}"""
 
-Le formulaire de candidature de cette offre pose aussi ces questions. Réponds à chacune pour Samuel, en suivant la section « Les questions du formulaire » de tes consignes."""
+TOUTES = ("Le formulaire de candidature de cette offre pose aussi ces questions. "
+          "Réponds à chacune pour Samuel, une réponse par bloc <question>, dans "
+          "l'ordre, en suivant la section « Les questions du formulaire » de tes consignes.")
+UNE = ("Samuel a commenté ta réponse à cette question du formulaire : écris-en "
+       "une nouvelle version, une seule réponse, en suivant la section « Les "
+       "questions du formulaire » de tes consignes.")
 
 
-def poser_questions(lettre, texte, elements=""):
-    """Enregistre les questions collées et lance les réponses ; None si vide."""
-    texte = (texte or "").strip()
-    if not texte:
+def _bloc_question(n, item, precedente=False):
+    morceaux = ['<question n="{}">'.format(n), "<texte>\n{}\n</texte>".format(item["question"])]
+    if (item.get("commentaire") or "").strip():
+        morceaux.append("<commentaire_de_samuel>\n{}\n</commentaire_de_samuel>".format(
+            item["commentaire"].strip()))
+    if precedente and item.get("reponse"):
+        morceaux.append("<ta_reponse_precedente>\n{}\n</ta_reponse_precedente>".format(
+            item["reponse"]))
+    morceaux.append("</question>")
+    return "\n".join(morceaux)
+
+
+def poser_questions(lettre, items, elements=""):
+    """Enregistre les questions, chacune avec le commentaire de Samuel, et
+    lance les réponses. `items` : [(question, commentaire)]. None si vide."""
+    items = [{"question": q.strip()[:3000], "commentaire": (c or "").strip()[:2000],
+              "reponse": ""}
+             for q, c in items if (q or "").strip()]
+    if not items:
         return None
-    q = QuestionsCandidature(lettre_id=lettre.id, questions=texte[:8000],
-                             elements=(elements or "").strip()[:4000])
+    q = QuestionsCandidature(
+        lettre_id=lettre.id, elements=(elements or "").strip()[:4000],
+        questions="\n\n".join(i["question"] for i in items),
+        reponses=json.dumps(items, ensure_ascii=False))
     db.session.add(q)
     db.session.commit()
     lancer(repondre_questions, q.id)
@@ -742,39 +762,96 @@ def reponses(q):
         return []
 
 
+def _demande_questions(lettre, blocs, consigne):
+    return QUESTIONS.format(
+        offre=lettre.offre.strip() or "(pas de texte d'offre)",
+        lettre=_texte_final(lettre) if lettre.corps.strip() else "(pas encore de lettre)",
+        questions="\n\n".join(blocs), consigne=consigne)
+
+
+def _appel_questions(lettre, blocs, consigne):
+    src = sources()
+    if src["manquants"]:
+        raise LettreErreur("Il manque sur le serveur : {}.".format(
+            ", ".join(src["manquants"])))
+    data, _meta = _appel(_systeme(src), _demande_questions(lettre, blocs, consigne),
+                         SCHEMA_REPONSES,
+                         current_app.config.get("LETTRE_EFFORT") or EFFORT)
+    return data
+
+
 def repondre_questions(qid):
-    """Répond aux questions du formulaire. Tourne en arrière-plan."""
+    """Répond à toutes les questions d'une demande. Tourne en arrière-plan."""
     q = db.session.get(QuestionsCandidature, qid)
     lettre = q and db.session.get(CoverLetter, q.lettre_id)
     if lettre is None:
         return
+    items = reponses(q) or [{"question": q.questions, "commentaire": q.elements or "",
+                             "reponse": ""}]
     try:
-        src = sources()
-        if src["manquants"]:
-            raise LettreErreur("Il manque sur le serveur : {}.".format(
-                ", ".join(src["manquants"])))
-        demande = QUESTIONS.format(
-            offre=lettre.offre.strip() or "(pas de texte d'offre)",
-            lettre=_texte_final(lettre) if lettre.corps.strip() else "(pas encore de lettre)",
-            questions=q.questions,
-            elements=(q.elements or "").strip() or "(rien : tire tout de la fiche et du CV)")
-        data, _meta = _appel(_systeme(src), demande, SCHEMA_REPONSES,
-                             current_app.config.get("LETTRE_EFFORT") or EFFORT)
-    except LettreErreur as e:
-        q.etat, q.erreur = "erreur", str(e)
-        db.session.commit()
-        return
+        data = _appel_questions(
+            lettre, [_bloc_question(n, i) for n, i in enumerate(items, 1)], TOUTES)
     except Exception as e:
-        current_app.logger.exception("questions %s", qid)
-        q.etat, q.erreur = "erreur", "Erreur inattendue : {}".format(e)
+        if not isinstance(e, LettreErreur):
+            current_app.logger.exception("questions %s", qid)
+        q.etat = "erreur"
+        q.erreur = str(e) if isinstance(e, LettreErreur) else "Erreur inattendue : {}".format(e)
         db.session.commit()
         return
-    q.reponses = json.dumps(
-        [{"question": _net(r.get("question", "")), "reponse": _net(r.get("reponse", ""))}
-         for r in data.get("reponses", []) if (r.get("reponse") or "").strip()],
-        ensure_ascii=False)
+    rendues = [r for r in data.get("reponses", []) if (r.get("reponse") or "").strip()]
+    if len(rendues) == len(items):
+        # Une réponse par question posée : chacune garde son commentaire.
+        for i, r in zip(items, rendues):
+            i["reponse"] = _net(r["reponse"])
+    else:
+        items = [{"question": _net(r.get("question", "")), "commentaire": "",
+                  "reponse": _net(r["reponse"])} for r in rendues]
+    q.reponses = json.dumps(items, ensure_ascii=False)
     q.notes = (data.get("notes") or "").strip()
     q.etat, q.erreur = "prete", ""
+    db.session.commit()
+
+
+def refaire_reponse(q, n, commentaire):
+    """Le commentaire de Samuel sur la réponse n (à partir de 1), et une
+    nouvelle version de celle-là seule. Faux si rien à refaire."""
+    items = reponses(q)
+    if q.etat == "generation" or not 1 <= n <= len(items) or not (commentaire or "").strip():
+        return False
+    items[n - 1]["commentaire"] = commentaire.strip()[:2000]
+    items[n - 1]["etat"], items[n - 1]["erreur"] = "generation", ""
+    q.reponses = json.dumps(items, ensure_ascii=False)
+    q.etat = "generation"
+    db.session.commit()
+    lancer(lambda qid: _refaire(qid, n), q.id)
+    return True
+
+
+def _refaire(qid, n):
+    q = db.session.get(QuestionsCandidature, qid)
+    lettre = q and db.session.get(CoverLetter, q.lettre_id)
+    if lettre is None:
+        return
+    items = reponses(q)
+    item = items[n - 1]
+    try:
+        data = _appel_questions(lettre, [_bloc_question(n, item, precedente=True)], UNE)
+        nouvelle = next((r["reponse"] for r in data.get("reponses", [])
+                         if (r.get("reponse") or "").strip()), "")
+        if not nouvelle:
+            raise LettreErreur("Claude n'a pas rendu de réponse.")
+        item["precedente"], item["reponse"] = item.get("reponse", ""), _net(nouvelle)
+        item["etat"] = ""
+        note = (data.get("notes") or "").strip()
+        if note:
+            item["notes"] = note
+    except Exception as e:
+        if not isinstance(e, LettreErreur):
+            current_app.logger.exception("question %s/%s", qid, n)
+        item["etat"] = "erreur"
+        item["erreur"] = str(e) if isinstance(e, LettreErreur) else "Erreur inattendue : {}".format(e)
+    q.reponses = json.dumps(items, ensure_ascii=False)
+    q.etat = "prete"
     db.session.commit()
 
 
@@ -783,8 +860,16 @@ def questions_abandonnees(q):
     if (q.etat != "generation" or q.updated_at is None
             or datetime.now() - q.updated_at < ABANDON):
         return False
-    q.etat = "erreur"
-    q.erreur = "La réponse s'est interrompue, sans doute un redémarrage du serveur : repose les questions."
+    items = reponses(q)
+    perdue = "La réponse s'est interrompue, sans doute un redémarrage du serveur : relance-la."
+    en_cours = [i for i in items if i.get("etat") == "generation"]
+    if en_cours:                       # une réponse refaite : les autres restent
+        for i in en_cours:
+            i["etat"], i["erreur"] = "erreur", perdue
+        q.reponses = json.dumps(items, ensure_ascii=False)
+        q.etat = "prete"
+    else:
+        q.etat, q.erreur = "erreur", perdue
     db.session.commit()
     return True
 

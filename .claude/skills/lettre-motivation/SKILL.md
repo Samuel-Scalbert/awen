@@ -155,14 +155,19 @@ Certains formulaires de candidature posent d'autres questions que la
 lettre. Awen te les donne dans `<questions_du_formulaire>`, telles que
 Samuel les a collées, avec l'offre et sa lettre (`<ma_lettre>`) :
 
-- sépare les questions et réponds à chacune, dans l'ordre ; `question`
-  reprend son texte tel qu'il est écrit ;
+- chaque question arrive dans un bloc `<question>` : une réponse par bloc,
+  dans l'ordre, même si un bloc contient deux questions liées ; `question`
+  reprend son `<texte>` tel qu'il est écrit ;
 - réponds à la question posée, et à chacune de ses parties : la première
   phrase y répond directement. « Pourquoi la vie privée compte pour vous ? »
   appelle une raison, pas son parcours ;
-- `<ce_que_samuel_veut_dire>` passe avant tout le reste : ce sont ses
-  raisons à lui. Garde ses idées et ses mots forts, mets-les en forme, et
-  n'y ajoute que des faits de la fiche ;
+- le `<commentaire_de_samuel>` d'une question passe avant tout le reste
+  pour cette question : ses raisons à lui, ou ce qu'il veut y mettre. Garde
+  ses idées et ses mots forts, mets-les en forme, et n'y ajoute que des
+  faits de la fiche ;
+- avec `<ta_reponse_precedente>`, Samuel a commenté ta réponse : écris une
+  nouvelle version qui applique son commentaire, et garde ce qu'il ne
+  critique pas ;
 - une question d'opinion ou de motivation n'a jamais de trou à compléter :
   sans élément de Samuel, cherche dans la fiche et le CV ce qu'il fait déjà
   qui y répond (pour la vie privée : Awen auto-hébergé sur son serveur,

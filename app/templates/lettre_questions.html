@@ -14,39 +14,56 @@
 
 <section class="lt-qr">
   {% for q in liste %}
-  <details class="lt-qr-colle"{% if loop.last and q.etat != 'prete' %} open{% endif %}>
-    <summary>Questions collées le {{ q.created_at.strftime('%d/%m à %Hh%M') }}</summary>
-    <pre>{{ q.questions }}</pre>
-    {% if q.elements %}<p class="muted"><b>Ce que tu voulais dire :</b> {{ q.elements }}</p>{% endif %}
-    <button type="button" class="btn small btn-ghost" data-reposer="{{ q.id }}">↻ Les reposer</button>
-    <template id="q-{{ q.id }}">{{ q.questions }}</template>
-    <template id="e-{{ q.id }}">{{ q.elements }}</template>
-  </details>
-  {% if q.etat == 'prete' %}
+  <p class="lt-qr-date muted">Posées le {{ q.created_at.strftime('%d/%m à %Hh%M') }}</p>
+  {% if q.elements %}<p class="muted"><b>Ce que tu voulais dire :</b> {{ q.elements }}</p>{% endif %}
+  {% if q.etat == 'erreur' %}
+    <p class="lt-error">{{ q.erreur }}</p>
+  {% elif q.etat == 'generation' and not reponses(q)|selectattr('reponse')|list %}
     {% for r in reponses(q) %}
-    <article class="lt-qr-item">
+    <article class="lt-qr-item"><h3>{{ r.question }}</h3>
+      {% if r.commentaire %}<p class="lt-qr-com">💬 {{ r.commentaire }}</p>{% endif %}</article>
+    {% endfor %}
+    <p class="lt-wait"><span class="lt-dot" aria-hidden="true"></span>
+      Claude relit l'offre, ta lettre et ton profil. Compte deux à quatre minutes.</p>
+  {% else %}
+    {% for r in reponses(q) %}
+    {% set rid = 'r-%d-%d'|format(q.id, loop.index) %}
+    <article class="lt-qr-item" id="{{ rid }}">
       <h3>{{ r.question }}</h3>
-      <div class="lt-qr-reponse" id="r-{{ q.id }}-{{ loop.index }}">{% for para in r.reponse.split('\n\n') %}<p>{{ para }}</p>{% endfor %}</div>
+      {% if r.etat == 'generation' %}
+      <p class="lt-wait"><span class="lt-dot" aria-hidden="true"></span>
+        Claude refait cette réponse avec ton commentaire…</p>
+      {% else %}
+      <div class="lt-qr-reponse" id="{{ rid }}-texte">{% for para in r.reponse.split('\n\n') %}<p>{{ para }}</p>{% endfor %}</div>
+      {% if r.etat == 'erreur' %}<p class="lt-error">{{ r.erreur }}</p>{% endif %}
       <div class="lt-qr-pied">
         <span class="muted tnum">{{ r.reponse|length }} caractères · {{ r.reponse.split()|length }} mots</span>
-        <button type="button" class="btn small btn-ghost" data-copier="r-{{ q.id }}-{{ loop.index }}">📋 Copier</button>
+        <button type="button" class="btn small btn-ghost" data-copier="{{ rid }}-texte">📋 Copier</button>
       </div>
+      {% if r.notes %}<p class="lt-qr-note muted">{{ r.notes }}</p>{% endif %}
+      {% endif %}
+      {% if r.commentaire %}<p class="lt-qr-com">💬 {{ r.commentaire }}</p>{% endif %}
+      {% if not attente %}
+      <details class="lt-qr-refaire">
+        <summary>💬 Commenter et refaire</summary>
+        <form method="post" action="{{ url_for('jobs.letter_question_redo', lettre_id=lettre.id, qid=q.id, n=loop.index) }}">
+          <textarea name="commentaire" rows="3" maxlength="2000" required
+                    placeholder="Ce qui ne va pas, ce que tu veux dire à la place, tes raisons à toi…"></textarea>
+          <button class="btn small" type="submit">↻ Refaire cette réponse</button>
+        </form>
+      </details>
+      {% endif %}
     </article>
     {% endfor %}
     {% if q.notes %}
     <div class="lt-card lt-notes"><h4>À vérifier avant d'envoyer</h4><p>{{ q.notes }}</p></div>
     {% endif %}
-  {% elif q.etat == 'erreur' %}
-    <p class="lt-error">{{ q.erreur }}</p>
-  {% else %}
-    <p class="lt-wait"><span class="lt-dot" aria-hidden="true"></span>
-      Claude relit l'offre, ta lettre et ton profil. Compte deux à quatre minutes.</p>
   {% endif %}
   {% else %}
-  <p class="muted">Colle ci-dessous les questions du formulaire, telles qu'elles sont
-    écrites, avec leur limite de caractères ou de mots s'il y en a une. Claude
-    répond à chacune, dans la langue de la question, avec les mêmes sources que
-    la lettre et la lettre elle-même.</p>
+  <p class="muted">Ajoute les questions du formulaire une par une, telles qu'elles
+    sont écrites, avec leur limite de caractères ou de mots s'il y en a une. Sous
+    chacune, dis à Claude ce que tu veux y mettre si tu le sais. Il répond dans la
+    langue de la question, avec les mêmes sources que la lettre et la lettre elle-même.</p>
   {% endfor %}
   <span id="fin"></span>
 
@@ -54,33 +71,38 @@
   <script>setTimeout(() => location.reload(), 10000);</script>
   {% else %}
   <form method="post" class="lt-qr-form" action="{{ url_for('jobs.letter_questions_ask', lettre_id=lettre.id) }}">
-    <label class="field field-wide"><span>{{ 'D\'autres questions' if liste else 'Les questions' }}</span>
-      <textarea name="questions" rows="6" maxlength="8000" required
-                placeholder="Ex. : Pourquoi souhaitez-vous rejoindre notre équipe ? (1000 caractères max)&#10;Décrivez un projet dont vous êtes fier."></textarea></label>
-    <label class="field field-wide"><span>Ce que tu veux dire <em>(facultatif, en vrac, en français)</em></span>
-      <textarea name="elements" rows="4" maxlength="4000"
-                placeholder="Tes raisons à toi, une anecdote, un avis : Claude en fait la réponse. Ex. : la vie privée compte pour moi parce que…"></textarea></label>
+    <h3>{{ 'D\'autres questions' if liste else 'Les questions' }}</h3>
+    <div class="lt-qr-lignes" id="lt-qr-lignes">
+      <fieldset class="lt-qr-ligne">
+        <label class="field field-wide"><span>Question</span>
+          <textarea name="question" rows="3" maxlength="3000"
+                    placeholder="Ex. : Why does privacy matter to you? (1000 characters max)"></textarea></label>
+        <label class="field field-wide"><span>Ton commentaire <em>(facultatif)</em></span>
+          <textarea name="commentaire" rows="2" maxlength="2000"
+                    placeholder="Tes raisons, une anecdote, ce que tu veux mettre en avant pour cette question."></textarea></label>
+      </fieldset>
+    </div>
+    <button type="button" class="btn small btn-ghost" id="lt-qr-ajout">＋ Une autre question</button>
     <button class="cta" type="submit">✍️ Faire répondre Claude</button>
   </form>
   {% endif %}
 </section>
 <script>
-  // Les questions et les éléments d'une demande passée, remis dans le formulaire.
-  document.querySelectorAll('[data-reposer]').forEach(b => b.addEventListener('click', () => {
-    const f = document.querySelector('.lt-qr-form');
-    if (!f) return;
-    const texte = id => document.getElementById(id).content.textContent;
-    f.querySelector('[name=questions]').value = texte('q-' + b.dataset.reposer);
-    const e = f.querySelector('[name=elements]');
-    e.value = texte('e-' + b.dataset.reposer);
-    e.focus();
-  }));
+  // Une ligne de plus : une question et son commentaire.
+  const ajout = document.getElementById('lt-qr-ajout');
+  if (ajout) ajout.addEventListener('click', () => {
+    const lignes = document.getElementById('lt-qr-lignes');
+    const neuve = lignes.firstElementChild.cloneNode(true);
+    neuve.querySelectorAll('textarea').forEach(t => t.value = '');
+    lignes.appendChild(neuve);
+    neuve.querySelector('textarea').focus();
+  });
   document.querySelectorAll('[data-copier]').forEach(b => b.addEventListener('click', async () => {
-    const texte = [...document.getElementById(b.dataset.copier).querySelectorAll('p')]
-      .map(p => p.textContent).join('\n\n');
+    const bloc = document.getElementById(b.dataset.copier);
+    const texte = [...bloc.querySelectorAll('p')].map(p => p.textContent).join('\n\n');
     try { await navigator.clipboard.writeText(texte); b.textContent = '✅ Copié'; }
     catch (e) {
-      const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copier));
+      const r = document.createRange(); r.selectNodeContents(bloc);
       const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Sélectionné : copie-le';
     }
     setTimeout(() => b.textContent = '📋 Copier', 2500);

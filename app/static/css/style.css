@@ -2444,7 +2444,19 @@ button.ghost {
 .lt-qr-reponse p + p { margin-top: var(--s-2); }
 .lt-qr-pied { display: flex; justify-content: space-between; align-items: center;
   gap: var(--s-2); margin-top: var(--s-2); }
-.lt-qr-form textarea { width: 100%; font: inherit; resize: vertical; }
+.lt-qr-form textarea, .lt-qr-refaire textarea { width: 100%; font: inherit; resize: vertical; }
+.lt-qr-form h3 { margin: 0; font-size: 1.05rem; }
+.lt-qr-lignes { display: flex; flex-direction: column; gap: var(--s-3); width: 100%; }
+.lt-qr-ligne { display: flex; flex-direction: column; gap: var(--s-2); margin: 0;
+  padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.lt-qr-com { margin: var(--s-2) 0 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm);
+  background: var(--accent-soft); font-size: .92rem; }
+.lt-qr-note { margin: var(--s-2) 0 0; font-size: .9rem; }
+.lt-qr-refaire { margin-top: var(--s-2); }
+.lt-qr-refaire summary { cursor: pointer; color: var(--accent); font-size: .92rem; }
+.lt-qr-refaire form { display: flex; flex-direction: column; gap: var(--s-2);
+  align-items: flex-start; margin-top: var(--s-2); }
+.lt-qr-item { scroll-margin-top: 5rem; }
 .lt-qr-form { display: flex; flex-direction: column; gap: var(--s-2); align-items: flex-start; }
 /* Français ou anglais : deux pastilles, la langue choisie en couleur. */
 .lt-langue { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center;

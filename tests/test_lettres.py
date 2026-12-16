@@ -549,24 +549,49 @@ class LettresTest(unittest.TestCase):
                          {"question": "Why this role?", "reponse": "Because I build products."}],
             "notes": "Vérifie le préavis."}))
         r = self.client.post("/jobs/lettres/{}/questions".format(l.id), data={
-            "questions": "Pourquoi nous ?\nWhy this role? (500 characters)",
-            "elements": "Mes données restent chez moi."})
+            "question": ["Pourquoi nous ?", "Why this role? (500 characters)", "  "],
+            "commentaire": ["Mes données restent chez moi.", "", "oublié"]})
         self.assertEqual(r.status_code, 302)
         q = QuestionsCandidature.query.filter_by(lettre_id=l.id).one()
         self.assertEqual(q.etat, "prete", q.erreur)
         appel = str(self.claude.appels[-1]["messages"])
         self.assertIn("Why this role? (500 characters)", appel)
-        self.assertIn("<ma_lettre>", appel)
+        self.assertIn("<commentaire_de_samuel>", appel)
         self.assertIn("Mes données restent chez moi.", appel)
+        self.assertEqual(appel.count("<commentaire_de_samuel>"), 1)   # la question 2 n'en a pas
+        self.assertNotIn("oublié", appel)                             # ligne sans question
+        self.assertIn("<ma_lettre>", appel)
         page = self.client.get("/jobs/lettres/{}/questions".format(l.id)).get_data(as_text=True)
         self.assertIn("Parce que, le paiement.", page)          # tiret long retiré
         self.assertIn("Because I build products.", page)
+        self.assertIn("💬 Mes données restent chez moi.", page)
         self.assertIn("Vérifie le préavis.", page)
         self.assertIn("data-copier", page)
-        self.assertIn("data-reposer", page)
-        # Rien de collé : rien ne part.
-        self.client.post("/jobs/lettres/{}/questions".format(l.id), data={"questions": "  "})
-        self.assertEqual(QuestionsCandidature.query.count(), 1)
+
+        # Un commentaire sur la réponse 2 : elle seule est refaite.
+        self.claude.reponses.append(reponse({
+            "reponses": [{"question": "Why this role?", "reponse": "Because privacy is my default."}],
+            "notes": ""}))
+        url = "/jobs/lettres/{}/questions/{}/2".format(l.id, q.id)
+        r = self.client.post(url, data={"commentaire": "Parle d'Awen auto-hébergé."})
+        self.assertTrue(r.headers["Location"].endswith("#r-{}-2".format(q.id)))
+        appel = str(self.claude.appels[-1]["messages"])
+        self.assertIn("<ta_reponse_precedente>", appel)
+        self.assertIn("Because I build products.", appel)
+        self.assertIn("Awen auto-hébergé.", appel)
+        self.assertNotIn("Pourquoi nous ?", appel)
+        items = lettres.reponses(db.session.get(QuestionsCandidature, q.id))
+        self.assertEqual(items[0]["reponse"], "Parce que, le paiement.\n\nEt la suite.")
+        self.assertEqual(items[1]["reponse"], "Because privacy is my default.")
+        self.assertEqual(items[1]["commentaire"], "Parle d'Awen auto-hébergé.")
+        self.assertEqual(db.session.get(QuestionsCandidature, q.id).etat, "prete")
+        # Sans commentaire, ou une autre lettre : rien ne part.
+        n = len(self.claude.appels)
+        self.client.post(url, data={"commentaire": " "})
+        self.assertEqual(self.client.post("/jobs/lettres/999/questions/{}/2".format(q.id),
+                                          data={"commentaire": "x"}).status_code, 404)
+        self.client.post("/jobs/lettres/{}/questions".format(l.id), data={"question": [" "]})
+        self.assertEqual((len(self.claude.appels), QuestionsCandidature.query.count()), (n, 1))
 
     def test_regenerer_garde_l_ancienne(self):
         l = self._ecrire()
