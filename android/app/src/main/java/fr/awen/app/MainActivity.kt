@@ -55,6 +55,12 @@ class MainActivity : Activity() {
         if (etat != null) web.restoreState(etat) else charger(intent)
     }
 
+    // Ouvrir Awen remet le widget à jour, même hors de la page de séance.
+    override fun onResume() {
+        super.onResume()
+        Thread { Salle.rafraichir(applicationContext) }.start()
+    }
+
     private fun charger(i: Intent?) {
         val chemin = i?.getStringExtra(EXTRA_CHEMIN) ?: "/"
         web.loadUrl(base.trimEnd('/') + chemin)

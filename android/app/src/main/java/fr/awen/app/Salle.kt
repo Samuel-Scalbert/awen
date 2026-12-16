@@ -183,6 +183,8 @@ object Salle {
     private val LIGNES = intArrayOf(R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5, R.id.r6, R.id.r7, R.id.r8)
     private val NOMS = intArrayOf(R.id.r1_nom, R.id.r2_nom, R.id.r3_nom, R.id.r4_nom,
         R.id.r5_nom, R.id.r6_nom, R.id.r7_nom, R.id.r8_nom)
+    private val DETAILS = intArrayOf(R.id.r1_det, R.id.r2_det, R.id.r3_det, R.id.r4_det,
+        R.id.r5_det, R.id.r6_det, R.id.r7_det, R.id.r8_det)
     private val NOMBRES = intArrayOf(R.id.r1_n, R.id.r2_n, R.id.r3_n, R.id.r4_n,
         R.id.r5_n, R.id.r6_n, R.id.r7_n, R.id.r8_n)
 
@@ -352,6 +354,13 @@ object Salle {
             val actif = e.id == exo.id
             v.setTextViewText(NOMS[i], (if (e.fini) "✓ " else "") + e.nom)
             v.setTextColor(NOMS[i], when { actif -> ACCENT; e.fini -> DISCRET; else -> DOUX })
+            // Commencé : ses séries du jour ; sinon, la charge et ce qu'il y a à battre.
+            v.setTextViewText(DETAILS[i], when {
+                e.series.isNotEmpty() -> ecrire(e.series, e.secondes)
+                else -> listOfNotNull(e.charge?.let { kg(it) + " kg" },
+                    e.objectifs.firstOrNull()?.let { "objectif $it" }).joinToString(" · ")
+            })
+            v.setTextColor(DETAILS[i], if (actif) DOUX else DISCRET)
             v.setTextViewText(NOMBRES[i], "${e.faites}/${e.prevues}")
             v.setTextColor(NOMBRES[i], if (actif) ACCENT else DISCRET)
             v.setInt(ligne, "setBackgroundResource", if (actif) R.drawable.ligne_active else R.drawable.ligne)

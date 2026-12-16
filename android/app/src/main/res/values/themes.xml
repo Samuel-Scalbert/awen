@@ -22,13 +22,21 @@
 
     <!-- Une ligne de la liste des exercices. -->
     <style name="LigneNom">
-        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_weight">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/texte_doux</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="LigneDetail">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/discret</item>
+        <item name="android:textSize">10sp</item>
     </style>
     <style name="LigneN">
         <item name="android:layout_width">wrap_content</item>

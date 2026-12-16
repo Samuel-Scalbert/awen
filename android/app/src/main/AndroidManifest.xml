@@ -39,6 +39,9 @@
             android:label="@string/widget_salle">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- Après une mise à jour de l'application, le lanceur remet
+                     le dessin d'origine : on le remplit aussitôt. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

@@ -29,7 +29,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:letterSpacing="0.14"
-                android:text="PULL"
+                android:text="SALLE"
                 android:textColor="@color/accent"
                 android:textSize="12sp" />
             <TextView
@@ -39,7 +39,7 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:maxLines="1"
-                android:text="7 / 20 séries"
+                android:text="Chargement…"
                 android:textColor="@color/discret"
                 android:textSize="12sp" />
             <Chronometer
@@ -58,7 +58,7 @@
             android:layout_height="4dp"
             android:layout_marginTop="7dp"
             android:max="20"
-            android:progress="7"
+            android:progress="0"
             android:progressBackgroundTint="@color/bord"
             android:progressBackgroundTintMode="src_over"
             android:progressTint="@color/accent" />
@@ -89,7 +89,7 @@
                         android:ellipsize="end"
                         android:fontFamily="sans-serif-medium"
                         android:maxLines="1"
-                        android:text="Pec fly / rear delt"
+                        android:text="Awen"
                         android:textColor="@color/texte"
                         android:textSize="17sp" />
                     <TextView
@@ -98,7 +98,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
                         android:maxLines="1"
-                        android:text="Série 2/4 · à battre 13 reps · 22,7 kg"
+                        android:text=""
                         android:textColor="@color/texte_doux"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -118,7 +118,7 @@
                         android:fontFeatureSettings="tnum"
                         android:includeFontPadding="false"
                         android:textColor="@color/texte"
-                        android:textSize="52sp"
+                        android:textSize="68sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
                     <TextView
@@ -128,9 +128,9 @@
                         android:fontFamily="sans-serif-condensed"
                         android:fontFeatureSettings="tnum"
                         android:includeFontPadding="false"
-                        android:text="▶ 1:30"
+                        android:text="▶"
                         android:textColor="@color/accent"
-                        android:textSize="44sp"
+                        android:textSize="58sp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/etiquette"
@@ -138,7 +138,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:letterSpacing="0.16"
-                        android:text="LANCER LA RÉCUP"
+                        android:text=""
                         android:textColor="@color/discret"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -164,7 +164,7 @@
                     android:layout_marginTop="6dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Le 02/12 : 13-12-12-12 à 22,7 kg"
+                    android:text=""
                     android:textColor="@color/discret"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -196,10 +196,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r1_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r1_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r1_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r1_n" style="@style/LigneN" />
             </LinearLayout>
             <LinearLayout
@@ -207,10 +215,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r2_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r2_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r2_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r2_n" style="@style/LigneN" />
             </LinearLayout>
             <LinearLayout
@@ -218,10 +234,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r3_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r3_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r3_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r3_n" style="@style/LigneN" />
             </LinearLayout>
             <LinearLayout
@@ -229,10 +253,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r4_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r4_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r4_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r4_n" style="@style/LigneN" />
             </LinearLayout>
             <LinearLayout
@@ -240,10 +272,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r5_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r5_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r5_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r5_n" style="@style/LigneN" />
             </LinearLayout>
             <LinearLayout
@@ -251,10 +291,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r6_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r6_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r6_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r6_n" style="@style/LigneN" />
             </LinearLayout>
             <LinearLayout
@@ -262,10 +310,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r7_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r7_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r7_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r7_n" style="@style/LigneN" />
             </LinearLayout>
             <LinearLayout
@@ -273,10 +329,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:layout_marginVertical="1dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-                <TextView android:id="@+id/r8_nom" style="@style/LigneNom" />
+                android:paddingHorizontal="8dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/r8_nom" style="@style/LigneNom" />
+                    <TextView android:id="@+id/r8_det" style="@style/LigneDetail" />
+                </LinearLayout>
                 <TextView android:id="@+id/r8_n" style="@style/LigneN" />
             </LinearLayout>
             </LinearLayout>
