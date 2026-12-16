@@ -264,6 +264,30 @@ class ObjectifTest(unittest.TestCase):
         self.assertEqual(g[0]["pourquoi"], "Le 04/12 : 9, donc 9 + 1.")
         self.assertIn("haut de la fourchette", g[3]["pourquoi"])
 
+    def test_a_battre_rattrape_la_meilleure_serie(self):
+        """Retour du 16/12/2026 au pec fly : 13-12-12-12, l'objectif est 13
+        sur les quatre séries, pas 14 sur la première."""
+        jour = datetime(2026, 12, 2)
+        avant = [{"v": 41, "reps": r} for r in (11, 10, 10, 10)]
+        g = objectif.a_battre(self.squat, avant, 41, jour)
+        self.assertEqual([x["reps"] for x in g], [11] * 4)
+        self.assertIn("ta meilleure série. Garde-la", g[0]["pourquoi"])
+        self.assertIn("ta meilleure série ce jour-là", g[1]["pourquoi"])
+        # Toutes égales : une de plus partout.
+        g = objectif.a_battre(self.squat, [{"v": 41, "reps": 10}] * 4, 41, jour)
+        self.assertEqual([x["reps"] for x in g], [11] * 4)
+        self.assertIn("10 partout", g[0]["pourquoi"])
+        # Loin derrière : jamais plus d'une rep de plus qu'une série a faite.
+        avant = [{"v": 41, "reps": r} for r in (11, 8, 10, 10)]
+        g = objectif.a_battre(self.squat, avant, 41, jour)
+        self.assertEqual([x["reps"] for x in g], [11, 9, 11, 11])
+
+    def test_graphique_montre_les_reps(self):
+        """Retour du 16/12/2026 : le poids seul ne dit pas si ça progresse."""
+        self.seance(2, 140, [12, 11, 10, 10])
+        m = objectif.graphique(self.squat)["marks"][-1]
+        self.assertTrue(m["text"].endswith(" · 12-11-10-10 reps"), m["text"])
+
     def test_a_battre_apres_une_hausse_ou_sans_repere(self):
         avant = [{"v": 36, "reps": 12}] * 4
         g = objectif.a_battre(self.squat, avant, 41, datetime(2026, 11, 12))

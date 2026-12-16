@@ -19,7 +19,7 @@ Elles apparaissent sur le graphique, mais ne servent jamais de référence.
 from ..models import CoachDecision, ExerciseNote, ProgramExercise, Workout
 from . import charges, charts, coach, coach_hebdo
 from .progression import (DU_COACH, NATURE, REPRISE, durcit, expliquer,
-                          nouvelle_cible)
+                          nouvelle_cible, working_sets)
 from .stats import exercise_detail
 
 TITRES = {"coach": "Objectif du coach", "toi": "Objectif : ta charge",
@@ -142,10 +142,22 @@ def graphique(pe, pts=None):
                  else "coach" if p["qui"] == "coach" else "seance")
         entrees.append({
             "date": p["date"], "value": charges.shown(p["weight"], pe),
-            "kind": genre, "text": charges.label(p["weight"], pe),
+            "kind": genre, "text": _charge_et_reps(pe, p),
             "label": p["date"].strftime("%d/%m/%Y"), "detail": _detail(pe, p),
         })
     return charts.time_chart(entrees)
+
+
+def _charge_et_reps(pe, p):
+    """« 22,7 kg · 13-12-12-12 reps » : le poids seul ne dit pas si la séance
+    a progressé (retour du 16/12/2026). Les séries de travail, comme le coach
+    les lit."""
+    texte = charges.label(p["weight"], pe)
+    series = working_sets(p["sets"], pe.sets)
+    if not series:
+        return texte
+    return "{} · {} {}".format(texte, "-".join(str(s.reps or 0) for s in series),
+                               "s" if pe.unit == "sec" else "reps")
 
 
 def _detail(pe, p):
@@ -255,10 +267,14 @@ def objectif(pe, pts, bilan=()):
 def a_battre(pe, avant, charge, jour=None):
     """Les reps à viser, série par série, et d'où vient chaque chiffre.
 
-    Une de plus que la même série la dernière fois, à la même charge, sans
-    dépasser le haut de la fourchette : « j'essaye souvent d'arriver à 4 sets
-    avec +1 en rep » (14/12/2026). À une autre charge, ou sans repère, le bas
-    de la fourchette : c'est là qu'on repart après une hausse.
+    D'abord rattraper la meilleure série de la dernière fois, puis monter
+    tous ensemble : « j'ai réussi la dernière fois à faire une série à 13,
+    donc l'objectif devrait être 13 pour les 4 sets » (16/12/2026). La
+    meilleure série ne monte donc pas tant que les autres ne l'ont pas
+    rejointe ; quand toutes sont égales, une de plus partout (« 4 sets avec
+    +1 en rep », 14/12/2026). Jamais plus d'une rep de plus qu'une série a
+    faite, ni au-delà du haut de la fourchette. À une autre charge, ou sans
+    repère, le bas de la fourchette : c'est là qu'on repart après une hausse.
 
     `avant` : les séries de la dernière fois, en charges affichées (« v ») ;
     `charge` : la charge prévue, affichée, None sans charge ; `jour` : la
@@ -269,9 +285,18 @@ def a_battre(pe, avant, charge, jour=None):
     bas = pe.rep_min or pe.rep_max or 0
     haut = max(pe.rep_max or 0, bas)
     quand = jour.strftime("%d/%m") if jour else "La dernière fois"
+    series = [avant[i] if i < len(avant) else (avant[-1] if avant else None)
+              for i in range(pe.sets)]
+    # Le palier commun : la meilleure série à cette charge, ou une de plus
+    # quand toutes l'ont déjà atteinte.
+    memes = [p["reps"] for p in series if p is not None
+             and (charge is None or not _change(pe, p["v"], charge))]
+    meilleure = max(memes) if memes else None
+    palier = None
+    if meilleure is not None:
+        palier = meilleure + (1 if min(memes) == meilleure else 0)
     out = []
-    for i in range(pe.sets):
-        p = avant[i] if i < len(avant) else (avant[-1] if avant else None)
+    for p in series:
         if p is None:
             reps, pourquoi = bas, "Pas encore de repère : le bas de la fourchette."
         elif charge is not None and _change(pe, p["v"], charge):
@@ -284,6 +309,18 @@ def a_battre(pe, avant, charge, jour=None):
         elif p["reps"] + 1 < bas:
             reps, pourquoi = bas, "Le {} : {}, vise le bas de la fourchette.".format(
                 quand, p["reps"])
+        elif p["reps"] >= palier:
+            reps = p["reps"]
+            pourquoi = ("Le {} : {}, ta meilleure série. Garde-la : les autres "
+                        "la rejoignent avant de monter.".format(quand, p["reps"]))
+        elif p["reps"] + 1 == palier and palier > meilleure:
+            reps = palier
+            pourquoi = "Le {} : {} partout, donc {} + 1 sur toutes les séries.".format(
+                quand, p["reps"], p["reps"])
+        elif p["reps"] + 1 == palier:
+            reps = palier
+            pourquoi = "Le {} : {}, donc {} + 1 : ta meilleure série ce jour-là.".format(
+                quand, p["reps"], p["reps"])
         else:
             reps = p["reps"] + 1
             pourquoi = "Le {} : {}, donc {} + 1.".format(quand, p["reps"], p["reps"])
