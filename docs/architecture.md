@@ -21,4 +21,4 @@
 - `todos`, `dictee` : tâches, dictée depuis le téléphone.
 - `jarvis` : assistant local (Ollama) qui lit la base par des outils.
 
-L'afficheur ESP32 a été retiré le 23/11/2026 : son code est dans le tag git `esp32-v1`.
+L'afficheur ESP32 a été retiré le 23/11/2026 : son code est dans le tag git `esp32-v1`. Le projet continue dans son propre dépôt, `esp32-desk-agenda` (C:\Users\User\Claude\Projects\ESP32 Main).
