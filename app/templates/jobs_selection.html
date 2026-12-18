@@ -1,12 +1,19 @@
 {# La sélection de midi : les offres collectées (alertes mail, matchs Welcome
    to the Jungle) et jugées par le skill job-matcher. Inclus par jobs.html.
    Voir services/collecte_offres.py et services/job_matcher.py. #}
+{# Deux gestes, chacun avec un mot facultatif : c'est ce mot qui apprend
+   au tri ce qui compte pour Samuel (voir job_matcher._lecons). #}
 {% macro avis_boutons(o) %}
-    <form method="post" class="jw-inline" action="{{ url_for('jobs.offre_avis', offre_id=o.id) }}">
-      <input type="hidden" name="avis" value="postule">
-      <button type="submit" class="btn small btn-ghost"
-              title="Elle quitte la sélection pour tes candidatures">✅ J'ai postulé</button>
-    </form>
+    <details class="jw-avis">
+      <summary class="btn small btn-ghost"
+               title="Elle quitte la sélection pour tes candidatures">✅ J'ai postulé</summary>
+      <form method="post" action="{{ url_for('jobs.offre_avis', offre_id=o.id) }}">
+        <input type="hidden" name="avis" value="postule">
+        <input type="text" name="motif" maxlength="300"
+               placeholder="Ce qui t'a décidé ? Le tri s'en souviendra (facultatif)">
+        <button type="submit" class="btn small">C'est envoyé</button>
+      </form>
+    </details>
     <details class="jw-avis">
       <summary class="btn small btn-ghost">👎 Pas pour moi</summary>
       <form method="post" action="{{ url_for('jobs.offre_avis', offre_id=o.id) }}">
@@ -21,7 +28,8 @@
 {% macro carte(o, lettres) %}
 <article class="jw-offer {{ 'go' if o.verdict == 'postuler' else 'maybe' }}{% if o.site %} site-{{ o.site.code }}{% endif %}" id="collectee-{{ o.id }}">
   <header class="jw-offer-head">
-    {% if o.lue %}<span class="jw-rank tnum" title="Score du tri, sur 100">{{ o.score }}</span>{% endif %}
+    {% if o.choix_rang and o.choisie_le %}<span class="jw-rank tnum" title="Son rang parmi les offres du jour ; score {{ o.score }} sur 100">{{ o.choix_rang }}</span>
+    {% elif o.lue %}<span class="jw-rank tnum" title="Score du tri, sur 100">{{ o.score }}</span>{% endif %}
     <div class="jw-titles">
       <h4>{{ o.intitule or 'Offre sans intitulé' }}</h4>
       {% if o.entreprise %}<p class="jw-company">{{ o.entreprise }}</p>{% endif %}
@@ -63,10 +71,20 @@
   <div class="jw-alert info"><p>Awen n'a pas pu lire l'annonce : ce jugement
     repose sur l'intitulé et le mail. Ouvre-la avant de décider.</p></div>
   {% endif %}
-  {% if o.d.fit %}
-  <div class="jw-text"><span class="jw-label">Fit</span><div class="md"><p>{{ o.d.fit }}</p></div></div>
+  {% if o.choix_raison %}
+  <div class="jw-callout choix"><span class="jw-label">Pourquoi elle aujourd'hui</span><div class="md"><p>{{ o.choix_raison }}</p></div></div>
   {% endif %}
-  {% if o.d.friction %}
+  {% if o.d.fit %}
+  <div class="jw-text"><span class="jw-label">{{ 'En bref' if o.d.plus or o.d.moins else 'Fit' }}</span><div class="md"><p>{{ o.d.fit }}</p></div></div>
+  {% endif %}
+  {% if o.d.plus or o.d.moins %}
+  <div class="jw-pm">
+    {% if o.d.plus %}<div class="plus"><span class="jw-label">Points +</span>
+      <ul>{% for p in o.d.plus %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+    {% if o.d.moins %}<div class="moins"><span class="jw-label">Points −</span>
+      <ul>{% for p in o.d.moins %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+  </div>
+  {% elif o.d.friction %}
   <div class="jw-callout caveat"><span class="jw-label">La friction</span><div class="md"><p>{{ o.d.friction }}</p></div></div>
   {% endif %}
   {% if o.d.angle %}
@@ -74,6 +92,12 @@
   {% endif %}
   {% if o.d.question %}
   <div class="jw-callout question"><span class="jw-label">La question à poser</span><div class="md"><p>{{ o.d.question }}</p></div></div>
+  {% endif %}
+  {% if o.lue and o.texte %}
+  <details class="jw-annonce">
+    <summary>Lire l'annonce</summary>
+    <div class="jw-annonce-texte">{{ o.texte }}</div>
+  </details>
   {% endif %}
   {% if o.avis == 'bonne' and o.motif_affiche %}
   <p class="muted jw-sel-motif">Le tri l'avait écartée : {{ o.motif_affiche }}</p>
@@ -145,31 +169,73 @@
     <code>.env</code> du serveur.</p></div>
   {% endif %}
 
-  {% for j in choix %}
-  <h3 class="jw-volet-day">{{ j.label }}</h3>
-  {% for o in j.lues %}{{ carte(o, lettres) }}{% endfor %}
-  {% if j.a_ouvrir %}
-  <div class="jw-ouvrir">
-    <p class="jw-ouvrir-titre"><strong>À ouvrir</strong>
-      <span class="muted">Awen n'a pas pu lire ces annonces : elles sont
-        jugées sur leur intitulé. Ouvre-les avant de décider.</span></p>
+  {# Les offres du jour (18/12/2026) : trois au plus, choisies par Claude
+     parmi les meilleures annonces lues. Le reste attend dans la réserve. #}
+  <div class="jw-jour-tete">
+    <h3 class="jw-volet-day">Les offres du jour</h3>
+    {% if choix.choisies %}
+    <p class="muted">{{ choix.traitees }} traitée{{ 's' if choix.traitees > 1 }} sur
+      {{ choix.choisies }}. Un mot avec ton avis apprend au tri ce qui compte pour toi.</p>
+    {% endif %}
+  </div>
+  {% for o in choix.aujourdhui %}{{ carte(o, lettres) }}
+  {% else %}
+  {% if choix.choisies %}
+  <p class="jw-empty">Tout est traité pour aujourd'hui.</p>
+  {% else %}
+  {% if analyse_du_jour %}
+  <p class="jw-empty">Pas d'offre du jour : aucune ne valait le détour. Zéro
+    est une réponse acceptable : le tri préfère ne rien proposer que proposer à côté.</p>
+  {% else %}
+  <p class="jw-empty">Pas encore d'offre du jour : lance l'analyse quand ta collecte est arrivée.</p>
+  {% endif %}
+  {% endif %}
+  {% endfor %}
+
+  {% if choix.en_retard %}
+  <h3 class="jw-volet-day">Pas encore traitées</h3>
+  <p class="muted jw-retard-note">Choisies les jours précédents : elles restent ici
+    {{ jours_en_haut }} jours, puis passent dans la réserve.</p>
+  {% for o in choix.en_retard %}{{ carte(o, lettres) }}{% endfor %}
+  {% endif %}
+
+  {% if choix.reserve or choix.a_lire %}
+  <details class="jw-section" id="reserve">
+    <summary>La réserve : {{ choix.reserve|length + choix.a_lire|length }}
+      autre{{ 's' if choix.reserve|length + choix.a_lire|length > 1 }}
+      offre{{ 's' if choix.reserve|length + choix.a_lire|length > 1 }}
+      retenue{{ 's' if choix.reserve|length + choix.a_lire|length > 1 }} sur sept jours</summary>
+    {% if choix.reserve %}
     <ul class="jw-rejected">
-      {% for o in j.a_ouvrir %}
+      {% for o in choix.reserve %}
       <li id="collectee-{{ o.id }}">
-        {{ ligne(o) }}
-        {% if o.volet in ('ppo', 'po', 'ia') %}<span class="jw-chip fam fam-{{ o.volet }}">{{ o.volet_label }}</span>{% endif %}
+        {{ ligne(o) }} {% if o.lue %}<span class="muted tnum">{{ o.score }}</span>{% endif %}
         {% if o.d.fit %}<p class="muted jw-ouvrir-fit">{{ o.d.fit }}</p>{% endif %}
         <div class="jw-ouvrir-actions">{{ avis_boutons(o) }}</div>
       </li>
       {% endfor %}
     </ul>
-  </div>
+    {% endif %}
+    {% if choix.a_lire %}
+    <div class="jw-ouvrir">
+      <p class="jw-ouvrir-titre"><strong>À lire</strong>
+        <span class="muted">Awen n'a pas pu lire ces annonces : elles sont
+          jugées sur leur intitulé et ne peuvent pas être choisies. Ouvre-les
+          avant de décider.</span></p>
+      <ul class="jw-rejected">
+        {% for o in choix.a_lire %}
+        <li id="collectee-{{ o.id }}">
+          {{ ligne(o) }}
+          {% if o.volet in ('ppo', 'po', 'ia') %}<span class="jw-chip fam fam-{{ o.volet }}">{{ o.volet_label }}</span>{% endif %}
+          {% if o.d.fit %}<p class="muted jw-ouvrir-fit">{{ o.d.fit }}</p>{% endif %}
+          <div class="jw-ouvrir-actions">{{ avis_boutons(o) }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </details>
   {% endif %}
-  {% else %}
-  <p class="jw-empty">Aucune offre retenue sur les sept derniers jours. Zéro
-    est une réponse acceptable : le tri préfère ne rien proposer que proposer
-    à côté.</p>
-  {% endfor %}
 
   {% if candidatures %}
   <details class="jw-section" id="candidatures" open>

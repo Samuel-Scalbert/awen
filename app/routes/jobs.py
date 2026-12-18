@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import date, datetime
 from io import BytesIO
 from urllib.parse import urlparse
 
@@ -400,20 +400,25 @@ def _carte(o):
 
 
 def _selection():
-    """Les jours de la sélection. Dans chacun, les offres dont l'annonce a été
-    lue ont leur carte ; les autres, jugées sur leur intitulé, vont dans « À
-    ouvrir », sans score ni angle : il faut les ouvrir avant de décider."""
-    jours = job_matcher.selection()
-    aujourd_hui = datetime.now().date()
-    for j in jours:
-        n = (aujourd_hui - j["jour"]).days
-        j["label"] = ("Aujourd'hui" if n == 0 else "Hier" if n == 1
-                      else j["jour"].strftime("%d/%m"))
-        for o in j["offres"]:
-            _carte(o)
-        j["lues"] = [o for o in j["offres"] if o.lue or o.avis == "bonne"]
-        j["a_ouvrir"] = [o for o in j["offres"] if not (o.lue or o.avis == "bonne")]
-    return jours
+    """Le haut de la Sélection et sa réserve (18/12/2026).
+
+    En haut, les offres du jour choisies par Claude (trois au plus), puis
+    celles des jours précédents restées sans suite. Les autres retenues des
+    sept derniers jours vont dans la réserve, repliée : celles dont
+    l'annonce a été lue, et celles « à lire », jugées sur leur intitulé.
+    """
+    du_jour = job_matcher.offres_du_jour()
+    for o in du_jour["aujourdhui"] + du_jour["en_retard"]:
+        _carte(o)
+    en_haut = {o.id for o in du_jour["aujourdhui"] + du_jour["en_retard"]}
+    reste = [_carte(o) for j in job_matcher.selection() for o in j["offres"]
+             if o.id not in en_haut]
+    reste.sort(key=lambda o: (-(o.score or 0), -o.id))
+    du_jour["reserve"] = [o for o in reste if o.lue or o.avis == "bonne"]
+    du_jour["a_lire"] = [o for o in reste if not (o.lue or o.avis == "bonne")]
+    du_jour["en_haut"] = len(en_haut)
+    du_jour["places"] = job_matcher.OFFRES_PAR_JOUR
+    return du_jour
 
 
 def _lettres(refs):
@@ -437,7 +442,7 @@ def daily_jobs():
     lettres, rattrapees = {}, []
     choix = _selection()
     commentaires = job_matcher.a_commenter()
-    onglets = _onglets(reports or [], sum(len(j["offres"]) for j in choix),
+    onglets = _onglets(reports or [], choix["en_haut"],
                        len(commentaires["a_qualifier"]))
     if vue == "commentaires":
         # Samuel qualifie les offres jugées : ses avis vont au tri suivant.
@@ -453,7 +458,8 @@ def daily_jobs():
         families = family_totals(reports)
     if vue == "selection":
         candidatures = [_carte(o) for o in job_matcher.candidatures()]
-        lettres = _lettres([o.ref for j in choix for o in j["offres"]]
+        lettres = _lettres([o.ref for o in choix["aujourdhui"] + choix["en_retard"]
+                            + choix["reserve"] + choix["a_lire"]]
                            + [o.ref for o in candidatures])
         tri = job_matcher.dernier_tri()
         return render_template(
@@ -463,6 +469,8 @@ def daily_jobs():
             attente=job_matcher.a_analyser(),
             boite=collecte_offres.boite_reliee(), lettres=lettres,
             candidatures=candidatures, bilan=job_matcher.bilan_sources(),
+            analyse_du_jour=bool(tri and tri.debut.date() == date.today()),
+            jours_en_haut=job_matcher.JOURS_EN_HAUT,
             problemes=[p for p in (tri.problemes or "").splitlines() if p] if tri else [])
     if reports and vue != "jour":
         # Un volet, ou les engagements, sur les quatorze derniers jours :

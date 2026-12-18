@@ -13,7 +13,10 @@ collecte arrivée après midi attendait le lendemain. La commande
    skill (.claude/skills/job-matcher/SKILL.md) et, depuis le dossier
    « Recherche de CDI », les critères, la fiche profil, le CV et les
    compléments. Le dépôt est public : rien de personnel n'est dans le skill.
-3. Les bonnes offres remontent sur la page Jobs, onglet Sélection.
+3. Claude compare entre elles les meilleures offres lues du jour et en
+   garde trois au plus (`choisir`, depuis le 18/12/2026) : ce sont elles
+   qui sont en haut de l'onglet Sélection ; les autres retenues restent
+   dans la réserve.
 
 Claude passe par l'abonnement de Samuel (Claude Code sans interface), comme
 pour les lettres : voir lettres._appel. Un lot qui échoue (limite
@@ -45,6 +48,7 @@ LECONS_MAX = 15
 # Les avis où Samuel est d'accord avec le tri et dit pourquoi : ils ne
 # corrigent pas une erreur, ils précisent ce qu'il cherche.
 ACCORDS_MAX = 15
+POINTS_MAX = 3            # points + et points − d'une offre
 JOURS_COMMENTAIRES = 7
 VERROU = timedelta(hours=2)    # un tri « en cours » plus vieux a été interrompu
 JOURS_SELECTION = 7
@@ -77,14 +81,15 @@ SCHEMA = {
                     "experience": {"type": "string"},
                     "salaire": {"type": "string"},
                     "fit": {"type": "string"},
-                    "friction": {"type": "string"},
+                    "plus": {"type": "array", "items": {"type": "string"}},
+                    "moins": {"type": "array", "items": {"type": "string"}},
                     "angle": {"type": "string"},
                     "question": {"type": "string"},
                     "cv": {"type": "string"},
                     "motif": {"type": "string"},
                 },
                 "required": ["id", "volet", "verdict", "score", "grille",
-                             "experience", "salaire", "fit", "friction",
+                             "experience", "salaire", "fit", "plus", "moins",
                              "angle", "question", "cv", "motif"],
                 "additionalProperties": False,
             },
@@ -285,6 +290,14 @@ def _entier(v):
         return 0
 
 
+def _points(v, n=POINTS_MAX):
+    """Les points + ou − d'une offre : au plus n phrases, sans vide."""
+    if not isinstance(v, list):
+        return []
+    out = [" ".join(str(x or "").split())[:300] for x in v]
+    return [x for x in out if x][:n]
+
+
 def appliquer(offres, reponse):
     """Range la réponse de Claude dans les offres du lot. Renvoie le nombre
     d'offres jugées ; une offre oubliée reste « à juger »."""
@@ -304,11 +317,12 @@ def appliquer(offres, reponse):
         grille = r.get("grille") if isinstance(r.get("grille"), dict) else {}
         o.verdict, o.volet, o.score = verdict, volet, _entier(r.get("score"))
         champs = {k: " ".join(str(r.get(k) or "").split()) for k in (
-            "experience", "salaire", "fit", "friction", "angle", "question", "cv")}
-        if not o.lue:
-            # Sur un intitulé, un angle ou une question d'entretien seraient
-            # inventés : seul reste ce qu'il faut vérifier en l'ouvrant.
-            champs.update(friction="", angle="", question="", cv="")
+            "experience", "salaire", "fit", "angle", "question", "cv")}
+        champs.update(plus=_points(r.get("plus")), moins=_points(r.get("moins")))
+        if not o.lue or verdict == "ecarter":
+            # Sur un intitulé, des points, un angle ou une question d'entretien
+            # seraient inventés : seul reste ce qu'il faut vérifier en l'ouvrant.
+            champs.update(plus=[], moins=[], angle="", question="", cv="")
         o.analyse = json.dumps({
             "grille": {k: grille.get(k) for k in GRILLE if grille.get(k) in NIVEAUX},
             **champs,
@@ -354,6 +368,163 @@ def juger(maximum=None):
 
 
 # --------------------------------------------------------------------------
+# Les offres du jour (18/12/2026)
+#
+# Samuel : « garder 3 offres par jour pour que ce soit atteignable […] du
+# qualitatif, pas du quantitatif ». Le tri en retenait 12 à 14 par jour,
+# notées lot par lot : un 58 d'un lot ne valait pas un 58 d'un autre. Après
+# le jugement, Claude compare donc entre elles les meilleures offres lues du
+# jour et en garde OFFRES_PAR_JOUR au plus ; zéro un jour creux. Les autres
+# retenues restent dans la réserve de la page, repliée.
+
+OFFRES_PAR_JOUR = 3
+SCORE_CHOIX = 55          # sous ce score, une offre ne concourt pas
+JOURS_EN_HAUT = 3         # une offre du jour non traitée reste en haut 3 jours
+EXTRAIT_CHOIX = 2500      # caractères d'annonce relus pour comparer
+
+SCHEMA_CHOIX = {
+    "type": "object",
+    "properties": {
+        "choix": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"id": {"type": "integer"}, "raison": {"type": "string"}},
+                "required": ["id", "raison"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["choix"],
+    "additionalProperties": False,
+}
+
+
+def _debut(jour):
+    return datetime.combine(jour, datetime.min.time())
+
+
+def candidates(aujourd_hui=None):
+    """Les offres qui concourent aujourd'hui : jugées aujourd'hui, retenues,
+    lues (une annonce non lue ne peut pas être choisie), sans avis de
+    Samuel, d'un score d'au moins SCORE_CHOIX."""
+    aujourd_hui = aujourd_hui or date.today()
+    return (OffreCollectee.query
+            .filter(OffreCollectee.etat == "jugee",
+                    OffreCollectee.verdict.in_(("postuler", "considerer")),
+                    OffreCollectee.lue.is_(True), OffreCollectee.avis == "",
+                    OffreCollectee.score >= SCORE_CHOIX,
+                    OffreCollectee.jugee_le >= _debut(aujourd_hui),
+                    OffreCollectee.jugee_le < _debut(aujourd_hui + timedelta(days=1)))
+            .order_by(OffreCollectee.score.desc(), OffreCollectee.id).all())
+
+
+def demande_choix(offres, places, traitees, jour=None):
+    jour = jour or date.today()
+    blocs = []
+    for o in offres:
+        d = o.details
+        jugement = "\n".join(x for x in (
+            "Ton verdict : {} ({}/100), volet {}".format(o.verdict, o.score, o.volet),
+            "En bref : " + d["fit"] if d.get("fit") else "",
+            "Points + : " + " ; ".join(d["plus"]) if d.get("plus") else "",
+            "Points − : " + " ; ".join(d["moins"]) if d.get("moins") else "",
+            "Expérience demandée : " + d["experience"] if d.get("experience") else "",
+            "Salaire : " + d["salaire"] if d.get("salaire") else "",
+        ) if x)
+        blocs.append('<offre id="{}" site="{}">\nIntitulé : {}\nEntreprise : {}\nLieu : {}\n\n'
+                     '{}\n\nL\'annonce (début) :\n{}\n</offre>'.format(
+                         o.id, _attr(collecte_offres_site(o)), o.intitule or "?",
+                         o.entreprise or "?", o.lieu or "?", jugement,
+                         (o.texte or "")[:EXTRAIT_CHOIX]))
+    deja = "\n".join("- {}, {} : {}".format(
+        o.intitule or "?", o.entreprise or "?",
+        "il a postulé" if o.avis == "postule" else
+        "pas pour lui{}".format(" (« {} »)".format(o.avis_motif) if o.avis_motif else "")
+        if o.avis == "pas_pour_moi" else "il la garde") for o in traitees)
+    return ("<mode>choix</mode>\n\nNous sommes le {:%d/%m/%Y}. Samuel lit au plus {} "
+            "offres par jour. Il reste {} place{} aujourd'hui.{}\n\nVoici les {} "
+            "meilleures offres du jour, déjà jugées par toi :\n\n{}\n\n"
+            "Choisis-en {} au plus, la meilleure d'abord.".format(
+                jour, OFFRES_PAR_JOUR, places, "s" if places > 1 else "",
+                "\n\nDéjà traitées aujourd'hui :\n" + deja if deja else "",
+                len(offres), "\n\n".join(blocs), places))
+
+
+def choisir(nouvelles=True, aujourd_hui=None):
+    """Choisit les offres du jour parmi les candidates. Renvoie (choisies, erreur).
+
+    Les offres du jour que Samuel a déjà traitées (un avis) gardent leur
+    place ; les autres places se rejouent à chaque analyse du jour, entre
+    toutes les candidates. Sans nouvelle offre jugée, un choix déjà fait
+    aujourd'hui ne se refait pas.
+    """
+    aujourd_hui = aujourd_hui or date.today()
+    du_jour = (OffreCollectee.query
+               .filter(OffreCollectee.choisie_le >= _debut(aujourd_hui),
+                       OffreCollectee.choisie_le < _debut(aujourd_hui + timedelta(days=1)))
+               .all())
+    traitees = [o for o in du_jour if o.avis]
+    if du_jour and not nouvelles:
+        return 0, None
+    places = OFFRES_PAR_JOUR - len(traitees)
+    pool = candidates(aujourd_hui)
+    for o in du_jour:
+        if not o.avis:
+            o.choisie_le, o.choix_rang, o.choix_raison = None, 0, ""
+    if places <= 0 or not pool:
+        db.session.commit()
+        return 0, None
+    erreur = None
+    try:
+        if moteur() is None:
+            raise TriErreur("Claude n'est pas relié.")
+        data, _usage = _appel(systeme(), demande_choix(pool, places, traitees, aujourd_hui),
+                              SCHEMA_CHOIX,
+                              current_app.config.get("TRI_OFFRES_EFFORT") or "medium")
+        par_id = {o.id: o for o in pool}
+        gardees = []
+        for c in (data or {}).get("choix") or []:
+            o = par_id.pop(c.get("id"), None) if isinstance(c, dict) else None
+            if o is not None and len(gardees) < places:
+                gardees.append((o, " ".join(str(c.get("raison") or "").split())[:400]))
+    except (LettreErreur, TriErreur) as e:
+        # Faute de comparaison, les meilleurs « postuler » : mieux vaut
+        # moins d'offres que des offres moyennes.
+        gardees = [(o, "") for o in pool if o.verdict == "postuler"][:places]
+        erreur = "Le choix des offres du jour a échoué ({}) : les meilleurs scores sont gardés.".format(
+            str(e).rstrip("."))
+    maintenant = datetime.now()
+    for rang, (o, raison) in enumerate(gardees, start=len(traitees) + 1):
+        o.choisie_le, o.choix_rang, o.choix_raison = maintenant, rang, raison
+    db.session.commit()
+    return len(gardees), erreur
+
+
+def offres_du_jour(aujourd_hui=None):
+    """Ce que le haut de la page montre : les offres du jour pas encore
+    traitées, celles des JOURS_EN_HAUT - 1 jours précédents restées sans
+    suite, et combien ont été traitées aujourd'hui.
+
+    Traitée : « J'ai postulé » ou « Pas pour moi ». Une offre gardée
+    (« Elle était bonne ») reste affichée.
+    """
+    aujourd_hui = aujourd_hui or date.today()
+    depuis = _debut(aujourd_hui - timedelta(days=JOURS_EN_HAUT - 1))
+    choisies = sorted(OffreCollectee.query.filter(OffreCollectee.choisie_le >= depuis),
+                      key=lambda o: (-o.choisie_le.date().toordinal(), o.choix_rang or 0))
+    ouvertes = [o for o in choisies if o.avis not in ("postule", "pas_pour_moi")]
+    debut = _debut(aujourd_hui)
+    return {
+        "aujourdhui": [o for o in ouvertes if o.choisie_le >= debut],
+        "en_retard": [o for o in ouvertes if o.choisie_le < debut],
+        "choisies": sum(1 for o in choisies if o.choisie_le >= debut),
+        "traitees": sum(1 for o in choisies if o.choisie_le >= debut
+                        and o.avis in ("postule", "pas_pour_moi")),
+    }
+
+
+# --------------------------------------------------------------------------
 # Le passage complet, et son verrou
 
 
@@ -385,6 +556,10 @@ def trier(declencheur="main", avec_mails=True, avec_claude=True):
             tri.nb_jugees, tri.nb_retenues, erreur = juger()
             if erreur:
                 messages.append(erreur)
+            if not erreur or tri.nb_jugees:
+                _, erreur = choisir(nouvelles=bool(tri.nb_jugees))
+                if erreur:
+                    messages.append(erreur)
         tri.etat = "fini"
     except Exception as e:                    # un vrai bug : on le garde visible
         db.session.rollback()
@@ -625,6 +800,8 @@ def _message_discussion(o, precedents, question):
                                 " ({}/100)".format(o.score) if o.score else ""),
         "Motif de l'écart : " + o.motif if o.motif else "",
         "Fit : " + d["fit"] if d.get("fit") else "",
+        "Points + : " + " ; ".join(d["plus"]) if d.get("plus") else "",
+        "Points − : " + " ; ".join(d["moins"]) if d.get("moins") else "",
         "Friction : " + d["friction"] if d.get("friction") else "",
         "Angle : " + d["angle"] if d.get("angle") else "",
         "Grille : " + ", ".join("{} {}".format(k, v) for k, v in d["grille"].items())

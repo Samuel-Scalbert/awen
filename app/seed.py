@@ -279,6 +279,19 @@ def ensure_lettre_langue():
         db.session.commit()
 
 
+def ensure_offres_choix():
+    """Migration douce (18/12/2026) : les trois offres du jour. Aucune offre
+    déjà jugée n'a été choisie."""
+    cols = [row[1] for row in
+            db.session.execute(sqltext("PRAGMA table_info(offres_collectees)"))]
+    for nom, type_ in (("choisie_le", "DATETIME"), ("choix_rang", "INTEGER DEFAULT 0"),
+                       ("choix_raison", "TEXT DEFAULT ''")):
+        if cols and nom not in cols:
+            db.session.execute(sqltext(
+                "ALTER TABLE offres_collectees ADD COLUMN {} {}".format(nom, type_)))
+    db.session.commit()
+
+
 def ensure_levees_petites_equipes():
     """Migration douce (25/11/2026) : la source BODACC et les réglages de
     collecte. Les levées déjà enregistrées viennent toutes de Maddyness."""

@@ -98,11 +98,12 @@ def etat_emploi():
     récupérées : les offres entrées dans Awen aujourd'hui (une offre n'entre
     qu'à l'analyse, d'où « aujourd'hui » plutôt que « depuis la dernière ») ;
     pour Claude : ce qui attend l'analyse, comme l'encadré de la page Jobs ;
-    pour toi : la sélection des sept derniers jours, sans « Pas pour moi » ni
-    « J'ai postulé ».
+    pour toi : les offres du jour (trois au plus) et celles des jours
+    précédents restées sans suite, comme le haut de la Sélection.
     """
     debut_du_jour = datetime.combine(date.today(), datetime.min.time())
-    choix = [o for j in job_matcher.selection() for o in j["offres"]]
+    du_jour = job_matcher.offres_du_jour()
+    choix = du_jour["aujourdhui"] + du_jour["en_retard"]
     tri = job_matcher.dernier_tri()
     return {
         "recuperees": OffreCollectee.query.filter(

@@ -87,7 +87,8 @@ class WidgetTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/widget/emploi").status_code, 401)
         retenue = OffreCollectee(url="https://example.org/po", intitule="Product Owner",
                                  entreprise="Petite Boîte", lue=True, etat="jugee",
-                                 verdict="postuler", score=84, jugee_le=datetime.now())
+                                 verdict="postuler", score=84, jugee_le=datetime.now(),
+                                 choisie_le=datetime.now(), choix_rang=1)
         ecartee = OffreCollectee(url="https://example.org/x", etat="jugee",
                                  verdict="ecarter", jugee_le=datetime.now())
         attente = OffreCollectee(url="https://example.org/y", etat="a_juger")

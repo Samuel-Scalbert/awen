@@ -62,6 +62,12 @@ class OffreCollectee(db.Model):
     avis = db.Column(db.String(14), default="")
     avis_motif = db.Column(db.Text, default="")
     avis_le = db.Column(db.DateTime)
+    # Les offres du jour (18/12/2026) : au plus trois par jour, choisies par
+    # Claude en comparant les meilleures entre elles. rang 1 à 3 ; raison :
+    # pourquoi elle plutôt que les autres.
+    choisie_le = db.Column(db.DateTime)
+    choix_rang = db.Column(db.Integer, default=0)
+    choix_raison = db.Column(db.Text, default="")
 
     @property
     def details(self):

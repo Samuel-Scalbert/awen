@@ -489,13 +489,15 @@ class TestJugement(Base):
                            "apprentissage": "fort", "sens": "fort",
                            "faisabilite": "moyen"},
                 "experience": "« 2 à 4 ans »", "salaire": "non affiché",
-                "fit": "Un PO qui construit ses POC.", "friction": "Jamais porté le titre.",
+                "fit": "Un PO qui construit ses POC.",
+                "plus": ["Produit B2B, équipe de 8.", "« POC » cité.", "Paris 10e.", "Un de trop."],
+                "moins": ["Jamais porté le titre : le défendre par ASVP Stator."],
                 "angle": "J'ai construit ASVP Stator pour mon équipe.",
                 "question": "Qui serait mon référent ?", "cv": "Product Owner",
                 "motif": ""})
         out.append({"id": 9999, "volet": "po", "verdict": "postuler", "score": 99,
                     "grille": {}, "experience": "", "salaire": "", "fit": "",
-                    "friction": "", "angle": "", "question": "", "cv": "", "motif": ""})
+                    "plus": [], "moins": [], "angle": "", "question": "", "cv": "", "motif": ""})
         return {"offres": out}, {"modele": "test", "entree": 1, "sortie": 1}
 
     def test_tri_complet(self):
@@ -523,6 +525,11 @@ class TestJugement(Base):
                          ("jugee", "postuler", "po", 82))
         self.assertEqual(po.details["grille"]["metier"], "fort")
         self.assertEqual(po.details["angle"], "J'ai construit ASVP Stator pour mon équipe.")
+        # Trois points + au plus, et les points − gardés tels quels.
+        self.assertEqual(po.details["plus"],
+                         ["Produit B2B, équipe de 8.", "« POC » cité.", "Paris 10e."])
+        self.assertEqual(po.details["moins"],
+                         ["Jamais porté le titre : le défendre par ASVP Stator."])
 
     def test_annonce_non_lue_ne_se_postule_pas(self):
         o = OffreCollectee(url="https://www.linkedin.com/jobs/view/1234567/",
@@ -533,8 +540,8 @@ class TestJugement(Base):
         self.assertEqual(n, 1)
         self.assertEqual(o.verdict, "considerer")
         # Sur un intitulé, pas d'angle ni de question inventés.
-        self.assertEqual([o.details[k] for k in ("friction", "angle", "question", "cv")],
-                         ["", "", "", ""])
+        self.assertEqual([o.details[k] for k in ("plus", "moins", "angle", "question", "cv")],
+                         [[], [], "", "", ""])
         self.assertEqual(o.details["fit"], "Un PO qui construit ses POC.")
 
     def test_hors_volet_est_ecartee(self):
@@ -594,6 +601,7 @@ class TestJugement(Base):
         a = OffreCollectee(url="https://www.linkedin.com/jobs/view/1", intitule="PO Énergie",
                            entreprise="Watt", etat="jugee", verdict="postuler", volet="po",
                            score=80, lue=True, jugee_le=maintenant,
+                           choisie_le=maintenant, choix_rang=1,
                            analyse=json.dumps({"fit": "Produit B2B, équipe de 8."}))
         b = OffreCollectee(url="https://www.apec.fr/offre/2", intitule="Chef de projet SI",
                            entreprise="Banque", etat="jugee", verdict="ecarter",
@@ -738,8 +746,12 @@ class TestPage(Base):
             source="wttj", intitule="Product Owner Data", entreprise="Petite Boîte",
             lieu="Paris (75010)", lue=True, etat="jugee", verdict="postuler",
             volet="po", score=84, jugee_le=datetime.now(),
+            choisie_le=datetime.now(), choix_rang=1,
+            choix_raison="La seule où il construit dès le premier mois.",
+            texte="Vous rejoignez une équipe de huit.\nVous cadrez et construisez.",
             publiee_le=date.today() - timedelta(days=1),
             analyse=json.dumps({"grille": {"metier": "fort"}, "fit": "Cadrer et construire.",
+                                "plus": ["Équipe de huit."], "moins": ["« 3 ans » demandés."],
                                 "angle": "L'angle juste.", "question": "Qui décide ?",
                                 "experience": "« 2 ans »", "cv": "Product Owner"}))
         db.session.add(self.o)
@@ -779,12 +791,14 @@ class TestPage(Base):
         db.session.add(n)
         db.session.commit()
         page = self.client.get("/jobs/").get_data(as_text=True)
-        bloc = page[page.index("À ouvrir"):]
+        bloc = page[page.index("<strong>À lire</strong>"):]
         self.assertIn("Consultant AMOA F/H", bloc)
         self.assertIn("Vérifier le secteur", bloc)
-        self.assertNotIn('id="collectee-{}"'.format(n.id), page[:page.index("À ouvrir")])
+        self.assertNotIn('id="collectee-{}"'.format(n.id),
+                         page[:page.index("<strong>À lire</strong>")])
         self.assertNotIn(">55<", page)
-        self.assertIn(">84<", page)                  # la carte lue garde son score
+        # La carte du jour montre son rang ; le score reste au survol.
+        self.assertIn('title="Son rang parmi les offres du jour ; score 84 sur 100">1<', page)
         self.assertIn("J'ai postulé", page)
         self.assertIn("Ce que rapporte chaque site", page)
 
@@ -836,6 +850,122 @@ class TestPage(Base):
             r = self.client.post("/jobs/tri")
         self.assertEqual(r.status_code, 302)
         lancer.assert_called_once()
+
+
+class TestOffresDuJour(Base):
+    """18/12/2026 : au plus trois offres par jour, choisies par Claude en
+    comparant les meilleures annonces lues du jour."""
+
+    def offre(self, n, score=70, verdict="postuler", lue=True, **kw):
+        o = OffreCollectee(url="https://x.example/{}".format(n), intitule="PO {}".format(n),
+                           entreprise="Boîte {}".format(n), etat="jugee", verdict=verdict,
+                           volet="po", score=score, lue=lue, jugee_le=datetime.now(),
+                           texte="Annonce {} : vous cadrez et construisez.".format(n),
+                           analyse=json.dumps({"fit": "Bon socle.", "plus": ["Équipe de 8."],
+                                               "moins": ["« 3 ans »."]}), **kw)
+        db.session.add(o)
+        db.session.commit()
+        return o
+
+    def choisir(self, ids, **kw):
+        vus = []
+
+        def faux_appel(system, user, schema, effort, cache=True):
+            vus.append(user)
+            self.assertIs(schema, job_matcher.SCHEMA_CHOIX)
+            return {"choix": [{"id": i, "raison": "Raison {}.".format(i)} for i in ids]}, {}
+
+        with mock.patch.object(job_matcher, "_appel", side_effect=faux_appel), \
+                mock.patch.object(job_matcher, "systeme", return_value="SKILL"):
+            n, erreur = job_matcher.choisir(**kw)
+        return n, erreur, vus
+
+    def test_trois_au_plus_dans_l_ordre_de_claude(self):
+        o = [self.offre(i, score=60 + i) for i in range(5)]
+        faible = self.offre(10, score=40, verdict="considerer")
+        non_lue = self.offre(11, score=70, verdict="considerer", lue=False)
+        n, erreur, vus = self.choisir([o[1].id, o[4].id, 9999, o[0].id, o[2].id])
+        self.assertEqual((n, erreur), (3, None))
+        user = vus[0]
+        self.assertIn("<mode>choix</mode>", user)
+        self.assertIn("Il reste 3 places", user)
+        self.assertIn("Points − : « 3 ans ».", user)
+        self.assertIn("Annonce 4 : vous cadrez", user)
+        self.assertNotIn("PO 10", user)          # sous le score minimum
+        self.assertNotIn("PO 11", user)          # annonce non lue
+        du_jour = job_matcher.offres_du_jour()
+        self.assertEqual([(x.intitule, x.choix_rang, x.choix_raison) for x in du_jour["aujourdhui"]],
+                         [("PO 1", 1, "Raison {}.".format(o[1].id)),
+                          ("PO 4", 2, "Raison {}.".format(o[4].id)),
+                          ("PO 0", 3, "Raison {}.".format(o[0].id))])
+        self.assertIsNone(faible.choisie_le)
+        self.assertIsNone(non_lue.choisie_le)
+
+    def test_zero_est_une_reponse(self):
+        self.offre(1)
+        n, erreur, _ = self.choisir([])
+        self.assertEqual((n, erreur), (0, None))
+        self.assertEqual(job_matcher.offres_du_jour()["aujourdhui"], [])
+
+    def test_une_offre_traitee_garde_sa_place(self):
+        a, b, c, d = (self.offre(i) for i in range(4))
+        self.choisir([a.id, b.id, c.id])
+        job_matcher.donner_avis(a, "pas_pour_moi", "Trop de comités.")
+        # Sans nouvelle offre jugée, le choix du jour ne se refait pas.
+        n, _, vus = self.choisir([d.id], nouvelles=False)
+        self.assertEqual((n, vus), (0, []))
+        n, _, vus = self.choisir([d.id, b.id, c.id])
+        self.assertEqual(n, 2)
+        self.assertIn("Il reste 2 places", vus[0])
+        self.assertIn("PO 0, Boîte 0 : pas pour lui (« Trop de comités. »)", vus[0])
+        self.assertNotIn('<offre id="{}"'.format(a.id), vus[0])
+        du_jour = job_matcher.offres_du_jour()
+        self.assertEqual([x.intitule for x in du_jour["aujourdhui"]], ["PO 3", "PO 1"])
+        self.assertIsNone(c.choisie_le)          # sortie au nouveau choix
+        self.assertEqual((du_jour["choisies"], du_jour["traitees"]), (3, 1))
+
+    def test_sans_claude_les_meilleurs_postuler(self):
+        a = self.offre(1, score=75)
+        b = self.offre(2, score=58, verdict="considerer")
+        with mock.patch.object(job_matcher, "_appel",
+                               side_effect=lettres.LettreErreur("limite atteinte")), \
+                mock.patch.object(job_matcher, "systeme", return_value="SKILL"):
+            n, erreur = job_matcher.choisir()
+        self.assertEqual(n, 1)
+        self.assertIn("limite atteinte", erreur)
+        self.assertIsNotNone(a.choisie_le)
+        self.assertIsNone(b.choisie_le)
+
+    def test_trois_jours_en_haut(self):
+        hier = datetime.now() - timedelta(days=1)
+        vieille = datetime.now() - timedelta(days=job_matcher.JOURS_EN_HAUT)
+        a = self.offre(1, choisie_le=hier, choix_rang=1)
+        self.offre(2, choisie_le=vieille, choix_rang=1)
+        c = self.offre(3, choisie_le=hier, choix_rang=2)
+        job_matcher.donner_avis(c, "postule")
+        du_jour = job_matcher.offres_du_jour()
+        self.assertEqual([x.id for x in du_jour["en_retard"]], [a.id])
+        self.assertEqual(du_jour["aujourdhui"], [])
+
+    def test_le_tri_choisit_apres_avoir_juge(self):
+        a = self.offre(1)
+
+        def faux_appel(system, user, schema, effort, cache=True):
+            if schema is job_matcher.SCHEMA_CHOIX:
+                return {"choix": [{"id": a.id, "raison": "La meilleure."}]}, {}
+            return {"offres": []}, {}
+
+        with mock.patch.object(job_matcher, "_appel", side_effect=faux_appel):
+            tri = job_matcher.trier("main", avec_mails=False)
+        self.assertEqual(tri.etat, "fini", tri.message)
+        self.assertEqual(a.choix_raison, "La meilleure.")
+        page = self.app.test_client().get("/jobs/").get_data(as_text=True)
+        carte = page[page.index('id="collectee-{}"'.format(a.id)):]
+        self.assertIn("La meilleure.", carte)
+        self.assertIn("Points +", carte)
+        self.assertIn("<summary>Lire l'annonce</summary>", carte)
+        self.assertIn("Annonce 1 : vous cadrez", carte)
+        self.assertIn("0 traitée sur\n      1", page)
 
 
 if __name__ == "__main__":

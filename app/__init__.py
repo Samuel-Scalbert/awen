@@ -86,6 +86,7 @@ def create_app(config_class=Config):
                            apply_october_feedback,
                            apply_pull_feedback,
                            ensure_levees_petites_equipes, ensure_lettre_langue,
+                           ensure_offres_choix,
                            ensure_program_block, ensure_recipe_book_columns,
                            ensure_recipe_servings, sync_recettes,
                            ensure_set_rir, gym_in_pounds, plyo_as_session,
@@ -101,6 +102,7 @@ def create_app(config_class=Config):
         ensure_set_rir()
         ensure_levees_petites_equipes()
         ensure_lettre_langue()
+        ensure_offres_choix()
         seed_default_recipes()
         sync_recettes()
         seed_program()

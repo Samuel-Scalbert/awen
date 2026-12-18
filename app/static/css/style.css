@@ -3303,3 +3303,34 @@ html[data-schema="clair"] .jarvis-link { color: var(--info) !important; }
 .couleurs-nuancier span { flex: 1; }
 .couleurs-nom { font-weight: 650; }
 .couleurs-vibe { color: var(--muted); font-size: .85rem; line-height: 1.4; }
+
+/* Les offres du jour (18/12/2026) : la raison du choix, les points + et −,
+   l'annonce à déplier. */
+.jw-jour-tete { margin-bottom: var(--s-3); }
+.jw-jour-tete .muted, .jw-retard-note { margin: 0; font-size: .88rem; }
+.jw-callout.choix { background: var(--accent-soft); border-color: var(--accent-ring); }
+.jw-callout.choix .jw-label { color: var(--accent); }
+.jw-pm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--s-3);
+  margin: 0 0 var(--s-3);
+}
+.jw-pm ul { margin: var(--s-1) 0 0; padding-left: 1.1em; line-height: 1.55; }
+.jw-pm li + li { margin-top: var(--s-1); }
+.jw-pm .plus .jw-label { color: var(--accent); }
+.jw-pm .moins .jw-label { color: var(--warn); }
+.jw-annonce { margin: 0 0 var(--s-3); }
+.jw-annonce > summary { color: var(--muted-strong); font-size: .9rem; font-weight: 600; cursor: pointer; }
+.jw-annonce-texte {
+  margin-top: var(--s-2);
+  padding: var(--s-3);
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  white-space: pre-line;
+  font-size: .9rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
