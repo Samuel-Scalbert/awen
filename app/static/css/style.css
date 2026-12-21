@@ -177,13 +177,50 @@ pre {
   height: 100%;
 }
 
+/* La pastille du quota Claude, juste après le logo : deux chiffres et deux
+   filets. Orange au-delà de 80 %, cadre rouge quand la limite est atteinte. */
+.quota-mini { margin: 0 auto 0 -.25rem; }
+.quota-mini button {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 0;
+  padding: .3rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--muted-strong);
+  font-size: .76rem;
+  font-weight: 550;
+  line-height: 1.1;
+  box-shadow: none;
+  cursor: pointer;
+}
+.quota-mini button:hover { border-color: var(--accent-ring); background: var(--card-hover); }
+.quota-mini.bloque button { border-color: var(--danger); }
+.quota-mini .lbl { color: #d97757; font-size: .9rem; }   /* le ✳ de Claude */
+.quota-mini .q { position: relative; padding-bottom: .22rem; white-space: nowrap; }
+.quota-mini .q b { color: var(--text); font-weight: 650; }
+.quota-mini .q i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  max-width: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.quota-mini .q.proche b { color: var(--warn); }
+.quota-mini .q.proche i { background: var(--warn); }
+.quota-mini.bloque .q b { color: var(--danger); }
+
 /* Nav desktop — masquée sur mobile au profit de la barre d'onglets basse */
 .nav-desktop { display: none; gap: var(--s-1); }
 .nav-desktop a {
   display: inline-flex;
   align-items: center;
   gap: .4rem;
-  padding: .45rem .8rem;
+  padding: .45rem .6rem;   /* .8rem avant la pastille du quota */
   border-radius: var(--r-pill);
   color: var(--muted-strong);
   font-size: .93rem;

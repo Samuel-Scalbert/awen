@@ -1,9 +1,11 @@
 from datetime import date
 
-from flask import Blueprint, render_template
+from flask import (Blueprint, flash, redirect, render_template, request,
+                   url_for)
 
 from ..models import Workout
-from ..services import charges, charts, coach, coach_hebdo, dev_recap, todos
+from ..services import (charges, charts, coach, coach_hebdo, dev_recap,
+                        quota_claude, todos)
 from ..services.job_watch import date_fr, freshness, get_daily_reports
 from ..services.progression import (REPRISE, TRAINING_WEEKDAYS, rotation,
                                     upcoming)
@@ -119,3 +121,16 @@ def index():
         seance=_seance(today), veille=_veille(),
         taches=todos.pending(4), compte=compte,
         projets=dev_recap.load_recaps()[:4])
+
+
+@bp.route("/quota-claude", methods=["POST"])
+def quota_actualiser():
+    """La pastille du quota, dans la barre du haut : un clic demande un
+    relevé frais (un appel minuscule), puis ramène à la page d'où l'on vient."""
+    erreur = quota_claude.actualiser()
+    if erreur:
+        flash(erreur)
+    retour = request.referrer or ""
+    if not retour.startswith(request.host_url):      # pas de redirection ailleurs
+        retour = url_for("main.index")
+    return redirect(retour)

@@ -14,3 +14,4 @@ from .lettre import (CoverLetter, LetterLesson, OffreRattrapee,  # noqa: E402,F4
 from .levee import CollecteLevees, Levee, MailProspection  # noqa: E402,F401
 from .offre import (CollecteLue, EchangeOffre, MailOffres,  # noqa: E402,F401
                     OffreCollectee, TriOffres)
+from .quota import QuotaClaude  # noqa: E402,F401

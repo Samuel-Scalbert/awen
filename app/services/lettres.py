@@ -62,6 +62,7 @@ from flask import current_app
 
 from ..models import CoverLetter, LetterLesson, QuestionsCandidature, db
 from .job_watch import get_daily_reports
+from . import quota_claude
 
 MODELE = "claude-opus-5-5"
 EFFORT = "high"
@@ -507,6 +508,45 @@ def _explique(texte):
     return "Claude Code a échoué : {}".format(extrait or "aucun message")
 
 
+def env_claude_code():
+    """L'environnement de Claude Code : sans clé d'API, avec le jeton de
+    l'abonnement s'il y en a un."""
+    cfg = current_app.config
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}
+    env["DISABLE_AUTOUPDATER"] = "1"
+    if cfg.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg["CLAUDE_CODE_OAUTH_TOKEN"]
+    return env
+
+
+def commande_claude_code():
+    """Le début de la commande, commun à tous les appels : sans outils, sans
+    rien de la configuration du compte, en flux."""
+    return [current_app.config.get("CLAUDE_BIN") or "claude", "-p",
+            "--output-format", "stream-json", "--verbose",
+            "--tools", "", "--no-session-persistence",
+            "--strict-mcp-config", "--disable-slash-commands",
+            "--setting-sources", ""]
+
+
+def lire_flux(stdout):
+    """Le résultat final du flux de Claude Code (dict), ou None si la sortie
+    est illisible. Note au passage le quota que le flux rapporte."""
+    resultat = None
+    for ligne in (stdout or "").splitlines():
+        try:
+            evt = json.loads(ligne)
+        except ValueError:
+            continue
+        if not isinstance(evt, dict):
+            continue
+        if evt.get("type") == "rate_limit_event":
+            quota_claude.noter(evt.get("rate_limit_info"))
+        elif evt.get("type") == "result":
+            resultat = evt
+    return resultat
+
+
 def _appel_claude_code(system, user, schema, effort="medium"):
     """Claude Code sans interface, avec l'abonnement de Samuel.
 
@@ -522,23 +562,21 @@ def _appel_claude_code(system, user, schema, effort="medium"):
       d'utiliser l'abonnement.
     - Il tourne dans un dossier vide : aucun CLAUDE.md ni réglage de projet
       ne s'invite dans la lettre.
+    - La sortie est le flux (stream-json) plutôt que le seul résultat : il
+      porte aussi l'utilisation du quota de l'abonnement, que l'accueil
+      affiche (services/quota_claude.py).
     Sans jeton, il se sert de la connexion déjà faite sur la machine (le PC).
     """
     cfg = current_app.config
-    env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}
-    env["DISABLE_AUTOUPDATER"] = "1"
-    if cfg.get("CLAUDE_CODE_OAUTH_TOKEN"):
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg["CLAUDE_CODE_OAUTH_TOKEN"]
+    env = env_claude_code()
     plafond = (cfg.get("LETTRE_EFFORT_ABONNEMENT") or "medium").lower()
     if effort not in EFFORTS:
         effort = "medium"
     if plafond in EFFORTS and EFFORTS.index(effort) > EFFORTS.index(plafond):
         effort = plafond
-    cmd = [cfg.get("CLAUDE_BIN") or "claude", "-p", "--output-format", "json",
-           "--json-schema", json.dumps(schema, ensure_ascii=False),
-           "--tools", "", "--no-session-persistence", "--effort", effort,
-           "--strict-mcp-config", "--disable-slash-commands",
-           "--setting-sources", ""]
+    cmd = commande_claude_code() + [
+        "--json-schema", json.dumps(schema, ensure_ascii=False),
+        "--effort", effort]
     if cfg.get("LETTRE_MODEL_ABONNEMENT"):
         cmd += ["--model", cfg["LETTRE_MODEL_ABONNEMENT"]]
     with tempfile.TemporaryDirectory(prefix="awen-lettre-") as dossier:
@@ -556,9 +594,8 @@ def _appel_claude_code(system, user, schema, effort="medium"):
         except subprocess.TimeoutExpired:
             raise LettreErreur("Claude Code n'a pas répondu en dix minutes : "
                                "réessaie.")
-    try:
-        sortie = json.loads(r.stdout)
-    except ValueError:
+    sortie = lire_flux(r.stdout)
+    if sortie is None:
         raise LettreErreur(_explique(r.stderr or r.stdout))
     if sortie.get("is_error") or sortie.get("subtype") != "success":
         raise LettreErreur(_explique("{} {}".format(sortie.get("result") or "",

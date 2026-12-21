@@ -313,7 +313,7 @@ class LettresTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "")
         # La lettre demande « high » ; l'abonnement plafonne à « medium ».
         self.assertEqual(cmd[cmd.index("--effort") + 1], "medium")
-        self.assertEqual(cmd[cmd.index("--output-format") + 1], "json")
+        self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
         self.assertFalse(json.loads(cmd[cmd.index("--json-schema") + 1])["additionalProperties"])
         self.assertNotIn("ANTHROPIC_API_KEY", vu["env"])
         self.assertEqual(vu["env"]["CLAUDE_CODE_OAUTH_TOKEN"], "jeton-de-test")

@@ -24,6 +24,24 @@
             src="{{ url_for('static', filename='img/logo/awen-anneau.png') }}"><img
             alt="" src="{{ url_for('static', filename='img/logo/awen-fixe.png') }}"></span> Awen
       </a>
+      {# Le quota de l'abonnement Claude, relevé à chaque appel d'Awen
+         (services/quota_claude.py). Un clic demande un relevé frais. #}
+      {% if quota is not none %}
+      {% macro fenetre_quota(nom, f) -%}
+        <span class="q{{ ' proche' if f.proche }}">{{ nom }} <b class="tnum">{{ f.pct }}%</b><i style="width: {{ f.pct }}%"></i></span>
+      {%- endmacro %}
+      <form class="quota-mini{{ ' bloque' if quota.bloque }}" method="post"
+            action="{{ url_for('main.quota_actualiser') }}">
+        <button type="submit" aria-label="Quota Claude, actualiser"
+          title="Quota Claude{% if quota.releve %}{% if quota.cinq_heures %} · 5 heures : {{ quota.cinq_heures.pct }} %{% if quota.cinq_heures.fin %}, remise à zéro {{ quota.cinq_heures.fin }}{% endif %}{% endif %}{% if quota.semaine %} · semaine : {{ quota.semaine.pct }} %{% if quota.semaine.fin %}, remise à zéro {{ quota.semaine.fin }}{% endif %}{% endif %}{% if quota.bloque %} · limite atteinte{% endif %} · relevé {% if quota.minutes < 1 %}à l'instant{% elif quota.minutes < 60 %}il y a {{ quota.minutes }} min{% else %}le {{ quota.releve.strftime('%d/%m à %Hh%M') }}{% endif %}{% else %} · pas encore de relevé{% endif %}. Clic : actualiser.">
+          <span class="lbl" aria-hidden="true">✳</span>
+          {% if quota.releve %}
+            {% if quota.cinq_heures %}{{ fenetre_quota("5h", quota.cinq_heures) }}{% endif %}
+            {% if quota.semaine %}{{ fenetre_quota("7j", quota.semaine) }}{% endif %}
+          {% else %}<span class="q">—</span>{% endif %}
+        </button>
+      </form>
+      {% endif %}
       <nav class="nav-desktop">
         <a href="{{ url_for('workout.list_workouts') }}"
            class="{{ 'active' if bp == 'workout' }}">🏋️ Muscu</a>

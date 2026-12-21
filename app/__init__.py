@@ -69,6 +69,17 @@ def create_app(config_class=Config):
                 "couleurs_style": couleurs.style(cle),
                 "palettes": couleurs.PALETTES}
 
+    # Le quota de l'abonnement Claude, pour la pastille de la barre du haut.
+    from .services import quota_claude
+
+    @app.context_processor
+    def quota_courant():
+        try:
+            return {"quota": quota_claude.etat()}
+        except Exception:                       # la pastille ne casse aucune page
+            app.logger.exception("pastille du quota Claude")
+            return {"quota": None}
+
     # flask --app run coach-hebdo : le bilan du dimanche, lancé par le timer.
     from .services.coach_hebdo import commande as coach_hebdo
     app.cli.add_command(coach_hebdo)
