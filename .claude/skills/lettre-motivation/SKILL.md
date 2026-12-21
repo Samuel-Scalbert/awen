@@ -57,6 +57,44 @@ sur le serveur, `C:\Users\User\Claude\Projects\Recherche de CDI` sur le PC.
   « dynamique », « rigoureux ») : un fait vaut mieux.
 - Le ton suit les lettres envoyées : direct, concret, à la première personne.
 
+## Samuel est PO, pas développeur
+
+Quel que soit le poste, le lecteur doit sentir la façon dont Samuel prend un
+problème technique, pas ce qu'il sait coder ni ce qu'il a réalisé
+(21/12/2026 : « je suis un PO pas un dev »).
+
+- Raconte l'histoire en trois temps, sans rien d'autre :
+  1. **le constat** : le problème, en mots simples, du côté de ceux qui le
+     vivent ;
+  2. **ce qu'on peut mettre en place** : sa réflexion, pour qui, et pourquoi
+     ils s'en serviraient ;
+  3. **le suivi du projet et de son utilisation** : comment il suit l'usage
+     et ce qu'il en tire. Mesuré quand la fiche donne des chiffres (ASVP
+     Stator), « prévu » quand c'était un plan (la désambiguïsation) : ne
+     présente jamais un plan comme un usage constaté.
+  Une phrase par temps suffit (21/12/2026 : « va à l'essentiel »).
+- Aucune technique : ni nom d'outil, de modèle, de langage ou de plateforme,
+  ni volume (« 1,4 million de documents »), ni « compétences techniques »,
+  ni « j'ai développé ». Le détail technique d'une solution (niveaux,
+  scores, lots de nuit) n'a pas sa place non plus : on dit ce que la
+  solution change pour les gens. Ses outils, il les a « conçus » ou fait
+  construire en pilotant Claude Code. Jamais « vibe coding » ni « gestion de
+  projet ».
+- L'histoire par défaut est la désambiguïsation (le board « Disambiguate »,
+  histoire 1 de la fiche) : c'est celle qui montre sa mentalité de PO. La
+  visualisation n'en est que le déclencheur, en une demi-phrase au plus :
+  jamais « un outil qui a révélé le problème » présenté comme la réalisation.
+  Une autre histoire ne la remplace que si l'offre ou les priorités de
+  Samuel la demandent (ASVP Stator pour le sport et l'adoption, Awen pour
+  un poste de Builder IA), et elle se raconte dans les mêmes trois temps.
+- Pour un poste au titre technique (Forward Deployed Engineer, Product
+  Engineer, Builder IA), il y entre en PO : celui qui comprend la chaîne
+  technique pour cadrer le problème du client, pas celui qui la code.
+- Les « compétences en […] » des paragraphes 1 et 4 sont des compétences
+  de PO (cadrer un problème flou, traduire un besoin en décisions, arbitrer,
+  défendre un produit devant ceux qui l'utilisent), même quand l'offre
+  commence par une liste de technologies.
+
 ## La structure
 
 Le bloc `<modele>` est la lettre de Samuel avec des trous entre crochets.
@@ -66,14 +104,15 @@ il les remplit. Six paragraphes, dans cet ordre :
 
 1. « Très enthousiaste à l'idée de rejoindre [entreprise] en tant que
    [poste], je souhaite mettre à profit mes compétences en […] pour
-   contribuer activement à […]. » La compétence est celle que l'offre demande
-   en premier ; l'enjeu vient de l'offre.
+   contribuer activement à […]. » La compétence est la compétence de PO la
+   plus proche de ce que l'offre demande en premier ; l'enjeu vient de
+   l'offre.
 2. « Ce qui m'attire particulièrement chez [entreprise], c'est […]. J'ai
    notamment été impressionné par [élément concret]… » : l'élément concret de
    l'entreprise.
 3. « Au cours de mes précédentes expériences, j'ai développé […] en
-   réalisant […]. Par exemple, […]. » : l'histoire vérifiée de la fiche, avec
-   son résultat. Tu peux finir sur la phrase du modèle (« Ces expériences
+   réalisant […]. Par exemple, […]. » : l'histoire vérifiée de la fiche,
+   racontée en trois temps (voir « Samuel est PO, pas développeur »). Tu peux finir sur la phrase du modèle (« Ces expériences
    m'ont permis… ») ou la remplacer par un deuxième fait.
 4. « Je suis convaincu que mes compétences en […] et ma […] seraient un atout
    pour […]. Intégrer votre équipe représente pour moi une opportunité
@@ -95,8 +134,9 @@ ordre et leurs débuts de phrase, non.
    - l'élément concret de l'entreprise, le plus précis que l'offre donne ;
      s'il n'y en a aucun, prends ce qu'elle contient de plus précis et
      signale-le dans les notes ;
-   - l'histoire de la fiche qui y répond le mieux, en suivant ce que la
-     fiche dit de leur ordre et de la famille de rôles visée.
+   - l'histoire de la fiche, la désambiguïsation par défaut (voir « Samuel
+     est PO, pas développeur »), en suivant ce que la fiche dit de leur
+     ordre et de la famille de rôles visée.
 3. Écris en remplissant le modèle (voir « La structure »), dans le ton des
    lettres envoyées.
 4. Relis avant de rendre :
@@ -104,6 +144,10 @@ ordre et leurs débuts de phrase, non.
    - cherche les tirets longs et moyens ;
    - vérifie chaque fait contre la fiche et le CV ;
    - vérifie que chaque priorité de Samuel apparaît ;
+   - relis en recruteur : lit-on un PO qui prend un problème, ou un
+     développeur qui liste ce qu'il a construit ? Retrouve les trois temps
+     (constat, ce qu'on met en place, suivi) et cherche les noms d'outils :
+     il n'y en a aucun ;
    - pose ta lettre à côté du modèle : mêmes six paragraphes, mêmes débuts
      de phrase.
 
