@@ -701,9 +701,12 @@ def a_analyser():
 
     Depuis le 16/12/2026, le tri ne passe plus à midi : Samuel le lance quand
     sa collecte Welcome to the Jungle est arrivée, sinon elle attendait le
-    lendemain. Les fichiers de collecte se comptent sans être marqués lus ;
-    la boîte mail, elle, n'est relevée qu'au lancement (une connexion IMAP à
-    chaque affichage ralentirait la page pour rien).
+    lendemain. Les fichiers de collecte se comptent sans être marqués lus.
+    Depuis le 21/12, les mails en attente se comptent aussi (en-têtes seuls,
+    compte gardé cinq minutes) : sans ce chiffre, l'encadré disait « rien de
+    nouveau » alors que trois jours d'alertes attendaient dans la boîte.
+    Les offres d'un mail ne se connaissent qu'à sa lecture : ce chiffre est
+    en mails, il n'entre pas dans le total.
     """
     try:
         offres, _, fichiers = collecte_offres.releve_collectes()
@@ -720,7 +723,8 @@ def a_analyser():
     en_base = en_attente()
     return {"en_base": en_base, "collectes": nouvelles, "deja_vues": len(urls) - nouvelles,
             "fichiers": len(fichiers), "total": en_base + nouvelles,
-            "boite": collecte_offres.boite_reliee()}
+            "boite": collecte_offres.boite_reliee(),
+            "mails": collecte_offres.mails_en_attente()}
 
 
 def donner_avis(o, avis, motif=""):

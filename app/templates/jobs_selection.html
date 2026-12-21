@@ -134,8 +134,16 @@
         <small class="muted">{% if attente.fichiers %}offres nouvelles dans {{ attente.fichiers }} fichier{{ 's' if attente.fichiers > 1 }} pas encore lu{{ 's' if attente.fichiers > 1 }}{% if attente.deja_vues %}, sans {{ attente.deja_vues }} déjà analysée{{ 's' if attente.deja_vues > 1 }}{% endif %}{% else %}rien de nouveau{% endif %}</small></div>
       <div><dt>Déjà collectées</dt><dd class="tnum">{{ attente.en_base }}</dd>
         <small class="muted">dans Awen, pas encore jugées par Claude</small></div>
-      <div><dt>Alertes mail</dt><dd class="mot">{{ 'au lancement' if attente.boite else '—' }}</dd>
-        <small class="muted">{{ 'la boîte est relevée au clic' if attente.boite else 'boîte non reliée' }}</small></div>
+      {% if not attente.boite %}
+      <div><dt>Alertes mail</dt><dd class="mot">—</dd>
+        <small class="muted">boîte non reliée</small></div>
+      {% elif attente.mails is none %}
+      <div><dt>Alertes mail</dt><dd class="mot">au lancement</dd>
+        <small class="muted">la boîte ne répond pas, elle sera relevée au clic</small></div>
+      {% else %}
+      <div><dt>Alertes mail</dt><dd class="tnum">{{ attente.mails }}</dd>
+        <small class="muted">{% if attente.mails %}mail{{ 's' if attente.mails > 1 }} pas encore lu{{ 's' if attente.mails > 1 }}, relevé{{ 's' if attente.mails > 1 }} au clic{% else %}rien de nouveau{% endif %}</small></div>
+      {% endif %}
     </dl>
     {% if tri_actif %}
     <p class="jw-analyse-etat"><strong>Analyse en cours…</strong> La page se recharge toute seule.</p>

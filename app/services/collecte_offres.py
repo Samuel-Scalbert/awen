@@ -427,49 +427,105 @@ def _ident(msg):
     return "sans-id-" + hashlib.sha1(brut.encode("utf-8", "replace")).hexdigest()
 
 
-def releve_mails(jours=JOURS_MAILS):
-    """Les mails de la boîte pas encore lus par Awen : [email.message].
-
-    La boîte s'ouvre en lecture seule (EXAMINE) et les messages se lisent
-    avec BODY.PEEK : rien n'y change, Samuel garde ses mails tels quels.
-    """
+def _ouvrir_boite(timeout=30):
+    """La boîte des offres, ouverte en lecture seule (EXAMINE)."""
     cfg = current_app.config
-    depuis = date.today() - timedelta(days=jours)
-    critere = "{:02d}-{}-{}".format(depuis.day, _MOIS[depuis.month - 1], depuis.year)
-    connus = {m for (m,) in db.session.query(MailOffres.message_id)}
     imap = imaplib.IMAP4_SSL(cfg.get("OFFRES_IMAP_HOST") or "imap.gmail.com",
-                             timeout=30)
+                             timeout=timeout)
     try:
         imap.login(cfg["OFFRES_IMAP_USER"], cfg["OFFRES_IMAP_PASSWORD"])
         typ, _ = imap.select(cfg.get("OFFRES_IMAP_DOSSIER") or "INBOX", readonly=True)
         if typ != "OK":
             raise RuntimeError("dossier {} introuvable".format(
                 cfg.get("OFFRES_IMAP_DOSSIER") or "INBOX"))
-        typ, data = imap.search(None, "SINCE", critere)
-        numeros = (data[0] or b"").split() if typ == "OK" else []
-        nouveaux = []
-        if numeros:
-            typ, entetes = imap.fetch(b",".join(numeros),
-                                      "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM SUBJECT)])")
-            for x in entetes:
-                if not isinstance(x, tuple):
-                    continue
-                num = x[0].split()[0]
-                h = email.message_from_bytes(x[1], policy=policy.default)
-                if _ident(h) not in connus:
-                    nouveaux.append(num)
+    except Exception:
+        _fermer(imap)
+        raise
+    return imap
+
+
+def _fermer(imap):
+    try:
+        imap.logout()
+    except Exception:
+        pass
+
+
+def _connus():
+    return {m for (m,) in db.session.query(MailOffres.message_id)}
+
+
+def _non_lus(imap, jours, connus):
+    """Les numéros des mails des `jours` derniers jours qu'Awen n'a pas lus.
+    Seuls les en-têtes sont demandés, en BODY.PEEK : rien n'est marqué lu."""
+    depuis = date.today() - timedelta(days=jours)
+    critere = "{:02d}-{}-{}".format(depuis.day, _MOIS[depuis.month - 1], depuis.year)
+    typ, data = imap.search(None, "SINCE", critere)
+    numeros = (data[0] or b"").split() if typ == "OK" else []
+    if not numeros:
+        return []
+    typ, entetes = imap.fetch(b",".join(numeros),
+                              "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM SUBJECT)])")
+    nouveaux = []
+    for x in entetes:
+        if not isinstance(x, tuple):
+            continue
+        h = email.message_from_bytes(x[1], policy=policy.default)
+        if _ident(h) not in connus:
+            nouveaux.append(x[0].split()[0])
+    return nouveaux
+
+
+def releve_mails(jours=JOURS_MAILS):
+    """Les mails de la boîte pas encore lus par Awen : [email.message].
+
+    La boîte s'ouvre en lecture seule (EXAMINE) et les messages se lisent
+    avec BODY.PEEK : rien n'y change, Samuel garde ses mails tels quels.
+    """
+    imap = _ouvrir_boite()
+    try:
         mails = []
-        for num in nouveaux:
+        for num in _non_lus(imap, jours, _connus()):
             typ, data = imap.fetch(num, "(BODY.PEEK[])")
             brut = next((x[1] for x in data if isinstance(x, tuple)), None)
             if brut:
                 mails.append(email.message_from_bytes(brut, policy=policy.default))
         return mails
     finally:
+        _fermer(imap)
+
+
+# Le compte de l'encadré, gardé quelques minutes : la page se recharge
+# toutes les 20 s pendant une analyse, et une connexion IMAP prend une
+# seconde ou deux. Il se refait dès qu'un tri a lu des mails (le nombre de
+# mails connus change).
+COMPTE_MAILS_DUREE = 300   # secondes
+COMPTE_MAILS_TIMEOUT = 8   # la page n'attend pas la boîte plus longtemps
+_compte_mails = {"cle": None, "quand": 0.0, "n": None}
+
+
+def mails_en_attente(jours=JOURS_MAILS):
+    """Le nombre de mails de la boîte qu'Awen n'a pas encore lus, ou None si
+    la boîte n'est pas reliée ou ne répond pas. Seuls les en-têtes sont lus,
+    rien n'est marqué : le tri lira ces mails au clic."""
+    if not boite_reliee():
+        return None
+    connus = _connus()
+    cle = (len(connus), date.today())
+    c = _compte_mails
+    if c["cle"] == cle and time.monotonic() - c["quand"] < COMPTE_MAILS_DUREE:
+        return c["n"]
+    try:
+        imap = _ouvrir_boite(timeout=COMPTE_MAILS_TIMEOUT)
         try:
-            imap.logout()
-        except Exception:
-            pass
+            n = len(_non_lus(imap, jours, connus))
+        finally:
+            _fermer(imap)
+    except Exception as e:                      # réseau, mot de passe
+        current_app.logger.warning("compte des mails d'offres : %s", e)
+        n = None
+    c.update(cle=cle, quand=time.monotonic(), n=n)
+    return n
 
 
 def _recu(msg):

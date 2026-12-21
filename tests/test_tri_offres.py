@@ -174,6 +174,7 @@ class Base(unittest.TestCase):
         self.ctx.push()
         self.get = mock.patch.object(collecte_offres, "_get", side_effect=faux_get)
         self.get.start()
+        collecte_offres._compte_mails.update(cle=None, quand=0.0, n=None)
 
     def tearDown(self):
         self.get.stop()
@@ -477,6 +478,38 @@ class TestCollecte(Base):
             self.assertEqual(MailOffres.query.count(), 1)
             # Le mail est noté : il ne se relit pas.
             self.assertEqual(collecte_offres.collecter()["mails"], 0)
+
+    def test_mails_en_attente(self):
+        """21/12/2026 : l'encadré disait « rien de nouveau » alors que trois
+        jours d'alertes attendaient. Il compte les mails non lus, sans rien
+        marquer, et garde ce compte quelques minutes."""
+        self.assertIsNone(collecte_offres.mails_en_attente())   # boîte non reliée
+        second = mail_alerte()
+        second.replace_header("Message-ID", "<alerte-2@linkedin.com>")
+        FausseBoite.mails = [mail_alerte(), second]
+        self.app.config.update(OFFRES_IMAP_USER="recherche@example.com",
+                               OFFRES_IMAP_PASSWORD="mot-de-passe-d-application")
+        with mock.patch.object(collecte_offres.imaplib, "IMAP4_SSL",
+                               side_effect=FausseBoite) as boite:
+            self.assertEqual(collecte_offres.mails_en_attente(), 2)
+            self.assertTrue(FausseBoite.ouvert_en_lecture)
+            self.assertEqual(job_matcher.a_analyser()["mails"], 2)
+            self.assertEqual(boite.call_count, 1)            # compte gardé
+            self.assertEqual(MailOffres.query.count(), 0)    # compter n'est pas lire
+            page = self.app.test_client().get("/jobs/").get_data(as_text=True)
+            self.assertIn('<dd class="tnum">2</dd>', page)
+            self.assertIn("mails pas encore lus, relevés au clic", page)
+            # Après un tri, le compte se refait.
+            collecte_offres.collecter()
+            self.assertEqual(collecte_offres.mails_en_attente(), 0)
+            self.assertEqual(boite.call_count, 3)
+        # Boîte injoignable : pas de chiffre, la page s'affiche quand même.
+        collecte_offres._compte_mails.update(cle=None)
+        with mock.patch.object(collecte_offres.imaplib, "IMAP4_SSL",
+                               side_effect=OSError("réseau")):
+            self.assertIsNone(collecte_offres.mails_en_attente())
+            page = self.app.test_client().get("/jobs/").get_data(as_text=True)
+            self.assertIn("la boîte ne répond pas", page)
 
 
 class TestJugement(Base):
