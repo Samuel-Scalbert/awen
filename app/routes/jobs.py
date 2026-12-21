@@ -466,7 +466,7 @@ def daily_jobs():
             "jobs.html", reports=reports, vue=vue, onglets=onglets,
             choix=choix, ecartees=[_carte(o) for o in job_matcher.ecartees()],
             tri=tri, tri_actif=job_matcher.en_cours() is not None,
-            attente=job_matcher.a_analyser(),
+            attente=job_matcher.a_analyser(), pipeline=job_matcher.pipeline(),
             boite=collecte_offres.boite_reliee(), lettres=lettres,
             candidatures=candidatures, bilan=job_matcher.bilan_sources(),
             analyse_du_jour=bool(tri and tri.debut.date() == date.today()),

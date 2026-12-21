@@ -124,44 +124,60 @@
 {% endmacro %}
 
 <section class="jw-sel">
-  {# L'encadré du haut : ce qui attend l'analyse, et le bouton pour la lancer.
-     Depuis le 16/12/2026, plus de tri à midi : c'est Samuel qui lance,
-     une fois sa collecte Welcome to the Jungle arrivée. #}
-  <div class="jw-analyse" aria-label="Offres à analyser">
-    <dl class="jw-analyse-chiffres">
-      <div><dt>À analyser</dt><dd class="tnum">{{ attente.total }}</dd></div>
-      <div><dt>Collecte WTTJ</dt><dd class="tnum">{{ attente.collectes }}</dd>
-        <small class="muted">{% if attente.fichiers %}offres nouvelles dans {{ attente.fichiers }} fichier{{ 's' if attente.fichiers > 1 }} pas encore lu{{ 's' if attente.fichiers > 1 }}{% if attente.deja_vues %}, sans {{ attente.deja_vues }} déjà analysée{{ 's' if attente.deja_vues > 1 }}{% endif %}{% else %}rien de nouveau{% endif %}</small></div>
-      <div><dt>Déjà collectées</dt><dd class="tnum">{{ attente.en_base }}</dd>
-        <small class="muted">dans Awen, pas encore jugées par Claude</small></div>
-      {% if not attente.boite %}
-      <div><dt>Alertes mail</dt><dd class="mot">—</dd>
-        <small class="muted">boîte non reliée</small></div>
-      {% elif attente.mails is none %}
-      <div><dt>Alertes mail</dt><dd class="mot">au lancement</dd>
-        <small class="muted">la boîte ne répond pas, elle sera relevée au clic</small></div>
-      {% else %}
-      <div><dt>Alertes mail</dt><dd class="tnum">{{ attente.mails }}</dd>
-        <small class="muted">{% if attente.mails %}mail{{ 's' if attente.mails > 1 }} pas encore lu{{ 's' if attente.mails > 1 }}, relevé{{ 's' if attente.mails > 1 }} au clic{% else %}rien de nouveau{% endif %}</small></div>
+  {# Le chemin des offres (21/12/2026) : en haut ce qui attend l'analyse et
+     le bouton, en dessous ce que l'analyse a gardé sur sept jours. Tout est
+     compté en offres, chaque étape contenue dans la précédente ; les mails
+     ne se comptent qu'en attente, avant d'être ouverts. Depuis le 16/12,
+     c'est Samuel qui lance l'analyse. #}
+  {% set attend = [] %}
+  {% if attente.en_base %}{% set _ = attend.append('{} offre{} à juger'.format(attente.en_base, 's' if attente.en_base > 1 else '')) %}{% endif %}
+  {% if attente.collectes %}{% set _ = attend.append('{} offre{} Welcome to the Jungle'.format(attente.collectes, 's' if attente.collectes > 1 else '')) %}{% endif %}
+  {% if attente.mails %}{% set _ = attend.append('{} alerte{} mail à ouvrir'.format(attente.mails, 's' if attente.mails > 1 else '')) %}{% endif %}
+  <div class="jw-analyse" aria-label="Le chemin des offres">
+    <div class="jw-attente">
+      <div>
+        <h3>En attente d'analyse</h3>
+        {% if tri_actif %}
+        <p><strong>Analyse en cours…</strong> La page se recharge toute seule.</p>
+        <script>setTimeout(() => location.reload(), 20000);</script>
+        {% elif attend %}
+        <p class="jw-attente-quoi">{% if attend|length > 1 %}{{ attend[:-1]|join(', ') }} et {{ attend[-1] }}{% else %}{{ attend[0] }}{% endif %}.</p>
+        {% else %}
+        <p class="jw-attente-quoi vide">Rien : tout ce qui est arrivé a été analysé.</p>
+        {% endif %}
+        {% if attente.boite and attente.mails is none and not tri_actif %}
+        <p class="muted jw-attente-note">La boîte mail ne répond pas : elle sera relevée au lancement.</p>
+        {% endif %}
+      </div>
+      {% if not tri_actif %}
+      <form method="post" action="{{ url_for('jobs.tri_lancer') }}">
+        <button type="submit" class="btn{{ ' btn-ghost' if not attend }}">Lancer l'analyse</button>
+      </form>
       {% endif %}
-    </dl>
-    {% if tri_actif %}
-    <p class="jw-analyse-etat"><strong>Analyse en cours…</strong> La page se recharge toute seule.</p>
-    <script>setTimeout(() => location.reload(), 20000);</script>
-    {% else %}
-    <form method="post" action="{{ url_for('jobs.tri_lancer') }}">
-      <button type="submit" class="btn">Lancer l'analyse</button>
-    </form>
-    {% endif %}
-    {% if tri and not tri_actif %}
-    <p class="muted jw-analyse-etat">Dernière analyse le {{ tri.debut.strftime('%d/%m à %Hh%M') }} :
-      {{ tri.nb_mails }} mail{{ 's' if tri.nb_mails > 1 }},
-      {{ tri.nb_nouvelles }} offre{{ 's' if tri.nb_nouvelles > 1 }} nouvelle{{ 's' if tri.nb_nouvelles > 1 }},
-      {{ tri.nb_jugees }} jugée{{ 's' if tri.nb_jugees > 1 }} par Claude,
-      <strong>{{ tri.nb_retenues }} retenue{{ 's' if tri.nb_retenues > 1 }}</strong>.</p>
-    {% elif not tri %}
-    <p class="muted jw-analyse-etat">Pas encore d'analyse : lance la première quand ta collecte est arrivée.</p>
-    {% endif %}
+    </div>
+
+    <div class="jw-tamis">
+      <h3>Ce que l'analyse a gardé, sur {{ pipeline.jours }} jours</h3>
+      <ol>
+        {% for e in pipeline.etapes %}
+        <li class="jw-etape {{ e.cle }}">
+          <span class="nom">{{ e.nom }}</span>
+          <span class="barre" aria-hidden="true"><i style="width: {{ e.part }}%"></i></span>
+          <b class="tnum">{{ e.n }}</b>
+        </li>
+        {% endfor %}
+      </ol>
+      {% set ecart = [] %}
+      {% if pipeline.ecartees %}{% set _ = ecart.append('{} écartée{} d\'office (déjà vues, pas en CDI, trop seniors, hors Île-de-France ou trop anciennes)'.format(pipeline.ecartees, 's' if pipeline.ecartees > 1 else '')) %}{% endif %}
+      {% if pipeline.en_attente %}{% set _ = ecart.append('{} en attente d\'analyse'.format(pipeline.en_attente)) %}{% endif %}
+      {% set reserve = pipeline.etapes[2].n - pipeline.etapes[3].n %}
+      <p class="muted jw-tamis-note">
+        {% if ecart %}Entre collectées et jugées : {{ ecart|join(' et ') }}.<br>{% endif %}
+        {% if reserve > 1 %}Les {{ reserve }} autres retenues attendent dans la réserve, plus bas.{% elif reserve == 1 %}L'autre retenue attend dans la réserve, plus bas.{% endif %}
+        {% if pipeline.postulees %}Tu as postulé à {{ pipeline.postulees }}.{% endif %}
+        {% if tri and not tri_actif %}Dernière analyse le {{ tri.debut.strftime('%d/%m à %Hh%M') }}.{% elif not tri %}Pas encore d'analyse : lance la première quand ta collecte est arrivée.{% endif %}
+      </p>
+    </div>
   </div>
 
   {% if tri and tri.message %}

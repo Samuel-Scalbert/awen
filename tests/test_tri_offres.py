@@ -497,8 +497,7 @@ class TestCollecte(Base):
             self.assertEqual(boite.call_count, 1)            # compte gardé
             self.assertEqual(MailOffres.query.count(), 0)    # compter n'est pas lire
             page = self.app.test_client().get("/jobs/").get_data(as_text=True)
-            self.assertIn('<dd class="tnum">2</dd>', page)
-            self.assertIn("mails pas encore lus, relevés au clic", page)
+            self.assertIn("2 alertes mail à ouvrir.", page)
             # Après un tri, le compte se refait.
             collecte_offres.collecter()
             self.assertEqual(collecte_offres.mails_en_attente(), 0)
@@ -509,7 +508,7 @@ class TestCollecte(Base):
                                side_effect=OSError("réseau")):
             self.assertIsNone(collecte_offres.mails_en_attente())
             page = self.app.test_client().get("/jobs/").get_data(as_text=True)
-            self.assertIn("la boîte ne répond pas", page)
+            self.assertIn("La boîte mail ne répond pas", page)
 
 
 class TestJugement(Base):
@@ -800,7 +799,7 @@ class TestPage(Base):
         self.assertIn("site-wttj", page)
         self.assertIn("Postuler aujourd&#39;hui", page)
         self.assertIn("L&#39;angle juste.", page)
-        self.assertIn("12 offres nouvelles", page)
+        self.assertIn("Dernière analyse le", page)
         self.assertIn("pas encore\n    reliée", page)
         self.assertIn("offre=collectee:{}".format(self.o.id), page)
         # Les anciens comptes rendus restent à un clic.
@@ -865,18 +864,48 @@ class TestPage(Base):
         page = self.client.get("/jobs/").get_data(as_text=True)
         haut = page[page.index('class="jw-analyse"'):page.index('id="collectee-')]
         self.assertIn("Lancer l'analyse", haut)
-        self.assertIn('<dd class="tnum">{}</dd>'.format(n + 1), haut)
-        self.assertIn("1 fichier pas encore lu", haut)
+        self.assertIn("1 offre à juger et {} offres Welcome to the Jungle.".format(n), haut)
         # Un lien du fichier déjà en base ne compte plus.
         db.session.add(OffreCollectee(url=collecte_offres.releve_collectes()[0][0]["url"],
                                       etat="jugee"))
         db.session.commit()
         b = job_matcher.a_analyser()
         self.assertEqual((b["collectes"], b["deja_vues"], b["total"]), (n - 1, 1, n))
-        self.assertIn("boîte non reliée", haut)
+        self.assertIn("pas encore\n    reliée", haut)
         self.assertNotIn("à midi", page)
         # Compter n'est pas lire : le fichier attend toujours le tri.
         self.assertEqual(job_matcher.a_analyser()["fichiers"], 1)
+
+    def test_pipeline(self):
+        """21/12/2026 : Samuel ne comprenait pas les chiffres. Le chemin des
+        offres sur sept jours, chaque étape contenue dans la précédente, et
+        l'écart entre collectées et jugées expliqué."""
+        vieille = OffreCollectee(url="https://example.org/vieille", etat="jugee",
+                                 verdict="postuler",
+                                 created_at=datetime.now() - timedelta(days=9))
+        db.session.add_all([
+            vieille,
+            OffreCollectee(url="https://example.org/a", etat="ecartee"),
+            OffreCollectee(url="https://example.org/b", etat="deja_vue"),
+            OffreCollectee(url="https://example.org/c", etat="nouvelle"),
+            OffreCollectee(url="https://example.org/d", etat="jugee", verdict="ecarter"),
+            OffreCollectee(url="https://example.org/e", etat="jugee", verdict="considerer"),
+            OffreCollectee(url="https://example.org/f", etat="jugee", verdict="postuler",
+                           avis="postule")])
+        db.session.commit()
+        p = job_matcher.pipeline()
+        # self.o (setUp) : jugée, postuler, choisie aujourd'hui.
+        self.assertEqual([e["n"] for e in p["etapes"]], [7, 4, 3, 1])
+        self.assertEqual(p["etapes"][0]["part"], 100)
+        self.assertEqual((p["ecartees"], p["en_attente"], p["postulees"]), (2, 1, 1))
+        page = self.client.get("/jobs/").get_data(as_text=True)
+        haut = page[page.index('class="jw-analyse"'):page.index('id="collectee-')]
+        self.assertIn("Jugées par Claude", haut)
+        self.assertIn('<b class="tnum">7</b>', haut)
+        self.assertIn("2 écartées d&#39;office", haut)
+        self.assertIn("1 en attente d&#39;analyse", haut)
+        self.assertIn("Les 2 autres retenues attendent dans la réserve", haut)
+        self.assertIn("Tu as postulé à 1.", haut)
 
     def test_bouton_trier(self):
         with mock.patch.object(job_matcher, "lancer", return_value=True) as lancer:

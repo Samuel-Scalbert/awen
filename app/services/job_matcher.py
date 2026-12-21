@@ -727,6 +727,36 @@ def a_analyser():
             "mails": collecte_offres.mails_en_attente()}
 
 
+def pipeline(jours=JOURS_SELECTION, aujourd_hui=None):
+    """Le chemin des offres sur `jours` jours, pour l'encadré (21/12/2026).
+
+    Samuel ne comprenait pas les chiffres de l'encadré : des mails, des
+    fichiers et des offres mêlés, dans les mots du code. Ici, tout est compté
+    en offres arrivées dans la fenêtre, et chaque étape est contenue dans la
+    précédente : collectées ⊇ jugées ⊇ retenues ⊇ pour toi.
+    """
+    aujourd_hui = aujourd_hui or date.today()
+    recentes = OffreCollectee.query.filter(
+        OffreCollectee.created_at >= _debut(aujourd_hui - timedelta(days=jours - 1)))
+    o = OffreCollectee
+    retenue = o.verdict.in_(("postuler", "considerer"))
+    etapes = [
+        ("collectees", "Collectées", recentes.count()),
+        ("jugees", "Jugées par Claude", recentes.filter(o.etat == "jugee").count()),
+        ("retenues", "Retenues", recentes.filter(o.etat == "jugee", retenue).count()),
+        ("choisies", "Pour toi", recentes.filter(o.choisie_le.isnot(None)).count()),
+    ]
+    haut = max(etapes[0][2], 1)
+    return {
+        "jours": jours,
+        "etapes": [{"cle": c, "nom": nom, "n": n, "part": round(100 * n / haut, 1)}
+                   for c, nom, n in etapes],
+        "ecartees": recentes.filter(o.etat.in_(("ecartee", "deja_vue"))).count(),
+        "en_attente": recentes.filter(o.etat.in_(("nouvelle", "a_juger"))).count(),
+        "postulees": recentes.filter(o.avis == "postule").count(),
+    }
+
+
 def donner_avis(o, avis, motif=""):
     o.avis = avis if avis in AVIS else ""
     o.avis_motif = " ".join((motif or "").split())[:800] if o.avis else ""

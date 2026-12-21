@@ -2016,33 +2016,54 @@ html[data-schema="clair"] .jw-chip.site, html[data-schema="clair"] .jw-offer {
 
 /* La sélection : les offres collectées, jugées par job-matcher */
 .jw-tabs a.sel { --fam: var(--accent); }
-/* L'encadré du haut : ce qui attend l'analyse, et le bouton pour la lancer */
+/* L'encadré du haut : le chemin des offres. En haut ce qui attend et le
+   bouton ; en dessous un tamis qu'on lit de haut en bas, une barre par
+   étape, proportionnelle aux offres collectées. Gris pour les étapes,
+   menthe pour le résultat : la seule couleur de l'encadré dit ce qui compte. */
 .jw-analyse {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-3) var(--s-4);
   margin: 0 0 var(--s-4);
-  padding: var(--s-4) var(--s-5);
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-1);
 }
-.jw-analyse-chiffres {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-  gap: var(--s-3);
-  flex: 1 1 24rem;
-  margin: 0;
+.jw-analyse h3 { margin: 0 0 .3rem; font-size: .84rem; font-weight: 600; color: var(--muted); }
+.jw-attente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  border-bottom: 1px solid var(--border);
 }
-.jw-analyse-chiffres dt { color: var(--muted); font-size: .8rem; }
-.jw-analyse-chiffres dd { margin: 0; font-size: 1.5rem; font-weight: 600; color: var(--text); }
-.jw-analyse-chiffres div:first-child dd { color: var(--accent); }
-.jw-analyse-chiffres small { display: block; font-size: .78rem; }
-.jw-analyse-chiffres dd.mot { padding-top: .45rem; font-size: 1rem; }
-.jw-analyse form { margin: 0 0 0 auto; }
-.jw-analyse-etat { flex-basis: 100%; margin: 0; font-size: .9rem; color: var(--muted-strong); }
+.jw-attente p { margin: 0; }
+.jw-attente-quoi { font-size: 1.05rem; font-weight: 600; color: var(--text); line-height: 1.4; }
+.jw-attente-quoi.vide { font-weight: 500; color: var(--muted-strong); }
+.jw-attente-note { margin-top: .25rem !important; font-size: .85rem; }
+.jw-attente form { margin: 0; }
+.jw-tamis { padding: var(--s-4) var(--s-5); }
+.jw-tamis ol { list-style: none; margin: var(--s-2) 0 var(--s-3); padding: 0; }
+.jw-etape {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: var(--s-3);
+  padding: .38rem 0;
+}
+.jw-etape .nom { color: var(--muted-strong); font-size: .92rem; }
+.jw-etape .barre { height: .55rem; border-radius: 999px; background: color-mix(in srgb, var(--border) 60%, transparent); }
+.jw-etape .barre i { display: block; min-width: 3px; height: 100%; border-radius: inherit; background: var(--muted); opacity: .55; }
+.jw-etape b { text-align: right; font-size: 1.05rem; font-weight: 650; color: var(--text); }
+.jw-etape.retenues .barre i, .jw-etape.choisies .barre i { background: var(--accent); opacity: .7; }
+.jw-etape.choisies .barre i { opacity: 1; }
+.jw-etape.choisies .nom { color: var(--text); font-weight: 600; }
+.jw-etape.choisies b { color: var(--accent); font-size: 1.3rem; }
+.jw-tamis-note { margin: 0; font-size: .85rem; line-height: 1.5; }
+@media (max-width: 34rem) {
+  .jw-attente, .jw-tamis { padding: var(--s-3) var(--s-4); }
+  .jw-etape { grid-template-columns: 7.5rem minmax(0, 1fr) 3rem; gap: var(--s-2); }
+}
 .jw-sel-motif { margin: var(--s-3) 0 0; font-size: .92rem; }
 .jw-avis { display: inline-block; }
 .jw-avis > summary { list-style: none; cursor: pointer; }
