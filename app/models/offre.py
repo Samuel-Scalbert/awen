@@ -117,7 +117,7 @@ class TriOffres(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     debut = db.Column(db.DateTime, default=datetime.now)
     fin = db.Column(db.DateTime)
-    declencheur = db.Column(db.String(10), default="midi")   # midi, bouton, main
+    declencheur = db.Column(db.String(10), default="midi")   # midi (avant le 16/12), bouton, main, timer
     etat = db.Column(db.String(10), default="en_cours")      # en_cours, fini, erreur
     message = db.Column(db.Text, default="")
     nb_mails = db.Column(db.Integer, default=0)

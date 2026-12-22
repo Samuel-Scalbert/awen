@@ -107,12 +107,16 @@ Variables définies dans `.env` (voir [.env.example](.env.example)) :
 
 Depuis le 14/12/2026, plus aucune tâche ne parcourt les sites d'emploi pour
 juger les offres : elles arrivent à Awen, qui les juge avec le skill
-`job-matcher` quand Samuel clique sur **Lancer l'analyse**. En haut de
+`job-matcher` quand Samuel clique sur **Lancer l'analyse**, ou tout seul :
+depuis le 22/12/2026, un timer passe toutes les demi-heures de 8 h à 22 h 30
+et lance le tri si quelque chose attend (voir plus bas). En haut de
 l'onglet Sélection, un encadré compte ce qui attend : les offres des
-collectes WTTJ pas encore lues et celles déjà collectées mais pas jugées.
-La boîte des alertes n'est relevée qu'au lancement. Jusqu'au 16/12/2026, un
-timer lançait le tri à midi ; une collecte arrivée après midi attendait
-alors le lendemain. Les bonnes remontent dans l'onglet **Sélection** de la page
+collectes WTTJ pas encore lues, celles déjà collectées mais pas jugées, et
+les mails d'alerte pas encore lus. Du 14 au 16/12/2026, un timer lançait le
+tri à midi seulement ; une collecte arrivée l'après-midi attendait alors le
+lendemain. Les lots sont jugés par Sonnet 5.6 (`TRI_OFFRES_MODEL`), plus
+rapide et moins coûteux pour l'abonnement : un passage sans rien de neuf
+n'appelle pas Claude. Les bonnes remontent dans l'onglet **Sélection** de la page
 Jobs, avec leur grille, leur fit, leur angle et la question à poser.
 
 **Deux entrées.**
@@ -185,12 +189,13 @@ OFFRES_IMAP_USER=...
 OFFRES_IMAP_PASSWORD=...
 ```
 
-Le timer de midi des premiers jours se retire ainsi, une fois :
+Puis le timer des demi-heures, une fois (demande le mot de passe sudo) :
 
 ```bash
-sudo systemctl disable --now awen-tri-offres.timer
-sudo rm /etc/systemd/system/awen-tri-offres.{timer,service}
-sudo systemctl daemon-reload
+./scripts/install-tri-offres.sh
+systemctl list-timers awen-tri-offres.timer       # prochains passages
+journalctl -u awen-tri-offres.service -n 30       # « Rien à analyser. » ou le bilan du tri
+sudo systemctl disable --now awen-tri-offres.timer   # pour revenir au bouton seul
 ```
 
 ```bash

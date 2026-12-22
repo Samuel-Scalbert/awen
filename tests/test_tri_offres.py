@@ -783,9 +783,31 @@ class TestJugement(Base):
         self.assertEqual([o.intitule for j in job_matcher.selection() for o in j["offres"]],
                          ["PO Retail"])
 
-    def test_declencheur(self):
-        self.assertEqual(job_matcher.declencheur_cli(datetime(2026, 12, 15, 12, 0, 2)), "midi")
-        self.assertEqual(job_matcher.declencheur_cli(datetime(2026, 12, 14, 21, 56)), "main")
+    def test_le_timer_ne_lance_rien_quand_rien_n_attend(self):
+        runner = self.app.test_cli_runner()
+        vide = {"total": 0, "mails": 0}
+        with mock.patch.object(job_matcher, "a_analyser", return_value=vide), \
+                mock.patch.object(job_matcher, "trier") as trier:
+            r = runner.invoke(job_matcher.commande, ["--timer"])
+        self.assertIn("Rien à analyser", r.output)
+        trier.assert_not_called()
+
+    def test_le_timer_lance_le_tri_quand_quelque_chose_attend(self):
+        runner = self.app.test_cli_runner()
+        for attente in ({"total": 3, "mails": 0}, {"total": 0, "mails": 2},
+                        {"total": 0, "mails": None}):      # boîte illisible : on relève
+            with mock.patch.object(job_matcher, "a_analyser", return_value=attente), \
+                    mock.patch.object(job_matcher, "trier", return_value=None) as trier:
+                runner.invoke(job_matcher.commande, ["--timer", "--sans-mails"])
+            self.assertEqual(trier.call_args.args[0], "timer", attente)
+
+    def test_la_commande_sans_timer_lance_toujours(self):
+        runner = self.app.test_cli_runner()
+        with mock.patch.object(job_matcher, "a_analyser") as compte, \
+                mock.patch.object(job_matcher, "trier", return_value=None) as trier:
+            runner.invoke(job_matcher.commande, ["--sans-mails"])
+        compte.assert_not_called()
+        self.assertEqual(trier.call_args.args[0], "main")
 
 
 class TestPage(Base):

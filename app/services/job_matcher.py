@@ -1,10 +1,16 @@
 """Le tri des offres : collecter les offres, puis les juger avec le skill job-matcher.
 
-Samuel le lance avec le bouton « Lancer l'analyse » de la page Jobs, une
-fois sa collecte Welcome to the Jungle arrivée ; le tri tourne alors dans un
-fil. Jusqu'au 16/12/2026, un timer le lançait chaque jour à midi, et une
-collecte arrivée après midi attendait le lendemain. La commande
-`flask --app run tri-offres` fait la même chose depuis un terminal.
+Samuel le lance avec le bouton « Lancer l'analyse » de la page Jobs ; le
+tri tourne alors dans un fil. La commande `flask --app run tri-offres` fait
+la même chose depuis un terminal.
+
+Depuis le 22/12/2026, un timer passe aussi toutes les demi-heures, de 8 h à
+22 h 30 (scripts/install-tri-offres.sh), avec `tri-offres --timer` : il ne
+lance le tri que si quelque chose attend (une collecte, un mail d'alerte,
+des offres à juger). Le timer de midi (jusqu'au 16/12) faisait attendre au
+lendemain une collecte arrivée l'après-midi ; celui-ci la prend dans la
+demi-heure. Les lots sont jugés par Sonnet 5.6 (TRI_OFFRES_MODEL) : passer
+souvent ne coûte que quand il y a du nouveau.
 
 1. La collecte (services/collecte_offres.py) relève les alertes mail et la
    liste Welcome to the Jungle, lit chaque annonce et fait un premier tri
@@ -26,7 +32,7 @@ reprend.
 import json
 import re
 import threading
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import click
@@ -701,9 +707,8 @@ def en_attente():
 def a_analyser():
     """Ce qui attend l'analyse, pour l'encadré en haut de la page.
 
-    Depuis le 16/12/2026, le tri ne passe plus à midi : Samuel le lance quand
-    sa collecte Welcome to the Jungle est arrivée, sinon elle attendait le
-    lendemain. Les fichiers de collecte se comptent sans être marqués lus.
+    Le tri se lance au bouton, et depuis le 22/12/2026 aussi par le timer
+    des demi-heures, qui ne passe que si ce compte n'est pas nul. Les fichiers de collecte se comptent sans être marqués lus.
     Depuis le 21/12, les mails en attente se comptent aussi (en-têtes seuls,
     compte gardé cinq minutes) : sans ce chiffre, l'encadré disait « rien de
     nouveau » alors que trois jours d'alertes attendaient dans la boîte.
@@ -770,21 +775,31 @@ def donner_avis(o, avis, motif=""):
 # La commande du timer
 
 
-def declencheur_cli(maintenant=None):
-    """« midi » pour le passage du timer, « main » pour une commande lancée à
-    une autre heure : le timer appelle la même commande, sans argument, et
-    son unité systemd ne se change qu'avec sudo."""
-    h = (maintenant or datetime.now()).time()
-    return "midi" if time(11, 55) <= h < time(12, 30) else "main"
+def rien_a_analyser():
+    """Vrai si ni collecte, ni mail d'alerte, ni offre à juger n'attend : le
+    passage du timer s'arrête là, sans tri dans l'historique ni appel à
+    Claude. Un compte de mails illisible (None) ne bloque pas : le tri le
+    relèvera."""
+    a = a_analyser()
+    return a["total"] == 0 and a["mails"] == 0
 
 
 @click.command("tri-offres")
 @click.option("--sans-mails", is_flag=True, help="Ne pas relever la boîte mail.")
 @click.option("--sans-claude", is_flag=True, help="Collecter seulement, sans juger.")
+@click.option("--timer", is_flag=True,
+              help="Passage du timer : rien ne se lance si rien n'attend.")
 @with_appcontext
-def commande(sans_mails, sans_claude):
-    """Collecte les offres et les juge avec le skill job-matcher (le tri de midi)."""
-    tri = trier(declencheur_cli(), avec_mails=not sans_mails, avec_claude=not sans_claude)
+def commande(sans_mails, sans_claude, timer):
+    """Collecte les offres et les juge avec le skill job-matcher."""
+    if timer and en_cours() is not None:
+        click.echo("Un tri tourne déjà : ce passage s'arrête là.")
+        return
+    if timer and rien_a_analyser():
+        click.echo("Rien à analyser.")
+        return
+    tri = trier("timer" if timer else "main", avec_mails=not sans_mails,
+                avec_claude=not sans_claude)
     if tri is None:
         raise click.ClickException("Un tri tourne déjà.")
     click.echo("Tri {} : {} mail{} lu{}, {} offre{} nouvelle{}, {} jugée{}, {} retenue{}.".format(
