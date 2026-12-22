@@ -108,7 +108,7 @@ Variables définies dans `.env` (voir [.env.example](.env.example)) :
 Depuis le 14/12/2026, plus aucune tâche ne parcourt les sites d'emploi pour
 juger les offres : elles arrivent à Awen, qui les juge avec le skill
 `job-matcher` quand Samuel clique sur **Lancer l'analyse**, ou tout seul :
-depuis le 22/12/2026, un timer passe toutes les demi-heures de 8 h à 22 h 30
+depuis le 22/12/2026, un timer passe toutes les deux heures de 8 h à 22 h
 et lance le tri si quelque chose attend (voir plus bas). En haut de
 l'onglet Sélection, un encadré compte ce qui attend : les offres des
 collectes WTTJ pas encore lues, celles déjà collectées mais pas jugées, et
@@ -189,7 +189,7 @@ OFFRES_IMAP_USER=...
 OFFRES_IMAP_PASSWORD=...
 ```
 
-Puis le timer des demi-heures, une fois (demande le mot de passe sudo) :
+Puis le timer des deux heures, une fois (demande le mot de passe sudo) :
 
 ```bash
 ./scripts/install-tri-offres.sh

@@ -4,7 +4,7 @@
 #
 #   ./scripts/install-tri-offres.sh
 #
-# Toutes les demi-heures, de 8 h à 22 h 30, le timer lance dans le conteneur
+# Toutes les deux heures, de 8 h à 22 h, le timer lance dans le conteneur
 # `flask --app run tri-offres --timer`. Si rien n'attend (ni collecte Welcome
 # to the Jungle, ni mail d'alerte, ni offre à juger), le passage s'arrête là,
 # sans appeler Claude. Sinon c'est le même tri que le bouton « Lancer
@@ -40,12 +40,14 @@ EOF
 
 sudo tee /etc/systemd/system/awen-tri-offres.timer > /dev/null <<'EOF'
 [Unit]
-Description=Tri des offres d'emploi, toutes les demi-heures de 8 h à 22 h 30
+Description=Tri des offres d'emploi, toutes les deux heures de 8 h à 22 h
 
 [Timer]
-OnCalendar=*-*-* 08..22:00,30:00
+# 8 h, 10 h, 12 h… 22 h. Toutes les demi-heures faisait trop de petits
+# tris : chacun renvoie les consignes entières et refait le choix du jour.
+OnCalendar=*-*-* 08/2:00:00
 # Pas de Persistent : un passage manqué (serveur éteint) est rattrapé par
-# le suivant, une demi-heure plus tard.
+# le suivant, deux heures plus tard.
 
 [Install]
 WantedBy=timers.target
@@ -55,6 +57,6 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now awen-tri-offres.timer
 
 echo
-echo "Tri automatique active (toutes les demi-heures, 8 h - 22 h 30)."
+echo "Tri automatique active (toutes les deux heures, 8 h - 22 h)."
 echo "  Prochains passages : systemctl list-timers awen-tri-offres.timer"
 echo "  Derniers passages  : journalctl -u awen-tri-offres.service -n 30"

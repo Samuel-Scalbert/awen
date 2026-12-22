@@ -128,7 +128,7 @@
      le bouton, en dessous ce que l'analyse a gardé sur sept jours. Tout est
      compté en offres, chaque étape contenue dans la précédente ; les mails
      ne se comptent qu'en attente, avant d'être ouverts. Le bouton lance
-     l'analyse, et depuis le 22/12 le timer des demi-heures aussi. #}
+     l'analyse, et depuis le 22/12 le timer des deux heures aussi. #}
   {% set attend = [] %}
   {% if attente.en_base %}{% set _ = attend.append('{} offre{} à juger'.format(attente.en_base, 's' if attente.en_base > 1 else '')) %}{% endif %}
   {% if attente.collectes %}{% set _ = attend.append('{} offre{} Welcome to the Jungle'.format(attente.collectes, 's' if attente.collectes > 1 else '')) %}{% endif %}

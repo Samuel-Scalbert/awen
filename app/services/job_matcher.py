@@ -4,12 +4,14 @@ Samuel le lance avec le bouton « Lancer l'analyse » de la page Jobs ; le
 tri tourne alors dans un fil. La commande `flask --app run tri-offres` fait
 la même chose depuis un terminal.
 
-Depuis le 22/12/2026, un timer passe aussi toutes les demi-heures, de 8 h à
-22 h 30 (scripts/install-tri-offres.sh), avec `tri-offres --timer` : il ne
+Depuis le 22/12/2026, un timer passe aussi toutes les deux heures, de 8 h à
+22 h (scripts/install-tri-offres.sh), avec `tri-offres --timer` : il ne
 lance le tri que si quelque chose attend (une collecte, un mail d'alerte,
 des offres à juger). Le timer de midi (jusqu'au 16/12) faisait attendre au
-lendemain une collecte arrivée l'après-midi ; celui-ci la prend dans la
-demi-heure. Les lots sont jugés par Sonnet 5.6 (TRI_OFFRES_MODEL) : passer
+lendemain une collecte arrivée l'après-midi ; celui-ci la prend dans les
+deux heures (toutes les demi-heures, essayé le jour même, faisait trop de
+petits tris : chacun renvoie les consignes entières et refait le choix du
+jour sur Opus). Les lots sont jugés par Sonnet 5.6 (TRI_OFFRES_MODEL) : passer
 souvent ne coûte que quand il y a du nouveau.
 
 1. La collecte (services/collecte_offres.py) relève les alertes mail et la
@@ -708,7 +710,8 @@ def a_analyser():
     """Ce qui attend l'analyse, pour l'encadré en haut de la page.
 
     Le tri se lance au bouton, et depuis le 22/12/2026 aussi par le timer
-    des demi-heures, qui ne passe que si ce compte n'est pas nul. Les fichiers de collecte se comptent sans être marqués lus.
+    des deux heures, qui ne passe que si ce compte n'est pas nul. Les
+    fichiers de collecte se comptent sans être marqués lus.
     Depuis le 21/12, les mails en attente se comptent aussi (en-têtes seuls,
     compte gardé cinq minutes) : sans ce chiffre, l'encadré disait « rien de
     nouveau » alors que trois jours d'alertes attendaient dans la boîte.
