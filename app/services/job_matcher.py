@@ -349,10 +349,12 @@ def juger(maximum=None):
         return 0, 0, str(e)
     jugees = retenues = 0
     effort = cfg.get("TRI_OFFRES_EFFORT") or "medium"
+    modele = cfg.get("TRI_OFFRES_MODEL") or None
     for i in range(0, len(a_juger), LOT):
         lot = a_juger[i:i + LOT]
         try:
-            reponse, usage = _appel(sys_prompt, demande(lot), SCHEMA, effort)
+            reponse, usage = _appel(sys_prompt, demande(lot), SCHEMA, effort,
+                                    modele=modele)
         except LettreErreur as e:
             db.session.rollback()
             return jugees, retenues, str(e)

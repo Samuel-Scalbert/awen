@@ -532,10 +532,28 @@ class TestJugement(Base):
                     "plus": [], "moins": [], "angle": "", "question": "", "cv": "", "motif": ""})
         return {"offres": out}, {"modele": "test", "entree": 1, "sortie": 1}
 
+    def test_les_lots_sont_juges_par_sonnet_le_choix_par_le_modele_des_lettres(self):
+        modeles = []
+
+        def faux_appel(system, user, schema, effort, cache=True, modele=None):
+            modeles.append((schema, modele))
+            if schema is job_matcher.SCHEMA_CHOIX:
+                return {"choix": []}, {}
+            a_juger = OffreCollectee.query.filter_by(etat="a_juger").all()
+            return self.reponse(a_juger)
+
+        with mock.patch.object(job_matcher, "_appel", side_effect=faux_appel):
+            job_matcher.trier("main")
+        lots = [m for sc, m in modeles if sc is job_matcher.SCHEMA]
+        self.assertTrue(lots)
+        self.assertEqual(set(lots), {"claude-sonnet-5-6"})
+        self.assertNotIn("claude-sonnet-5-6",
+                         [m for sc, m in modeles if sc is not job_matcher.SCHEMA])
+
     def test_tri_complet(self):
         vus = []
 
-        def faux_appel(system, user, schema, effort, cache=True):
+        def faux_appel(system, user, schema, effort, cache=True, modele=None):
             vus.append((system, user))
             a_juger = OffreCollectee.query.filter_by(etat="a_juger").all()
             return self.reponse(a_juger)
@@ -1012,7 +1030,7 @@ class TestOffresDuJour(Base):
     def test_le_tri_choisit_apres_avoir_juge(self):
         a = self.offre(1)
 
-        def faux_appel(system, user, schema, effort, cache=True):
+        def faux_appel(system, user, schema, effort, cache=True, modele=None):
             if schema is job_matcher.SCHEMA_CHOIX:
                 return {"choix": [{"id": a.id, "raison": "La meilleure."}]}, {}
             return {"offres": []}, {}

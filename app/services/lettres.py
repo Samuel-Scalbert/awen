@@ -64,7 +64,7 @@ from ..models import CoverLetter, LetterLesson, QuestionsCandidature, db
 from .job_watch import get_daily_reports
 from . import quota_claude
 
-MODELE = "claude-opus-5-5"
+MODELE = "claude-opus-5-6"
 EFFORT = "high"
 # Repli côté serveur si un classifieur de sécurité refuse la demande : la
 # même requête repart sur le modèle que recommande Anthropic pour ce cas.
@@ -82,6 +82,11 @@ SKILL = (Path(__file__).resolve().parents[2]
          / ".claude" / "skills" / "lettre-motivation" / "SKILL.md")
 # Claude Code met deux à quatre minutes ; au-delà de dix, il est bloqué.
 DELAI_CLAUDE_CODE = 600
+
+# Depuis les modèles 5.6, une sortie structurée peut finir sans suivre le
+# schéma (stop_reason « schema_enforcement_failed ») : on jette la réponse et
+# on redemande, une fois. Au-delà, l'erreur est dite à Samuel.
+ESSAIS_SCHEMA = 2
 
 EXEMPLES = 2            # lettres montrées pour le ton
 # Du moins coûteux au plus approfondi : un plafond d'effort se compare ici.
@@ -479,16 +484,18 @@ def moteur():
     return None
 
 
-def _appel(system, user, schema, effort, cache=True):
+def _appel(system, user, schema, effort, cache=True, modele=None):
     """Un appel structuré, par le moteur configuré.
 
+    modele : un identifiant complet (« claude-sonnet-5-6 ») qui remplace,
+    pour cet appel, le modèle des lettres ; le tri des offres s'en sert.
     Renvoie (données JSON, {"modele", "entree", "sortie"}).
     """
     m = moteur()
     if m == "abonnement":
-        return _appel_claude_code(system, user, schema, effort)
+        return _appel_claude_code(system, user, schema, effort, modele)
     if m == "api":
-        return _appel_api(system, user, schema, effort, cache)
+        return _appel_api(system, user, schema, effort, cache, modele)
     raise LettreErreur(PAS_DE_MOTEUR)
 
 
@@ -547,7 +554,7 @@ def lire_flux(stdout):
     return resultat
 
 
-def _appel_claude_code(system, user, schema, effort="medium"):
+def _appel_claude_code(system, user, schema, effort="medium", modele=None):
     """Claude Code sans interface, avec l'abonnement de Samuel.
 
     - Aucun outil : il n'a qu'à écrire, tout est dans le message système.
@@ -577,8 +584,9 @@ def _appel_claude_code(system, user, schema, effort="medium"):
     cmd = commande_claude_code() + [
         "--json-schema", json.dumps(schema, ensure_ascii=False),
         "--effort", effort]
-    if cfg.get("LETTRE_MODEL_ABONNEMENT"):
-        cmd += ["--model", cfg["LETTRE_MODEL_ABONNEMENT"]]
+    modele = modele or cfg.get("LETTRE_MODEL_ABONNEMENT")
+    if modele:
+        cmd += ["--model", modele]
     with tempfile.TemporaryDirectory(prefix="awen-lettre-") as dossier:
         fichier = Path(dossier) / "systeme.md"
         fichier.write_text(system, encoding="utf-8")
@@ -635,16 +643,52 @@ def _client():
     return anthropic.Anthropic(api_key=cle, timeout=300.0, max_retries=2)
 
 
-def _appel_api(system, user, schema, effort, cache=True):
+def _appel_api(system, user, schema, effort, cache=True, modele=None):
     """L'API Claude, facturée à l'usage."""
-    import anthropic
     client = _client()
     systeme = [{"type": "text", "text": system}]
     if cache:
         systeme[0]["cache_control"] = {"type": "ephemeral"}
-    modele = current_app.config.get("LETTRE_MODEL") or MODELE
+    modele = modele or current_app.config.get("LETTRE_MODEL") or MODELE
+    entree = sortie = 0
+    for essai in range(ESSAIS_SCHEMA):
+        msg = _requete_api(client, modele, systeme, user, schema, effort)
+        u = msg.usage
+        entree += ((u.input_tokens or 0)
+                   + (getattr(u, "cache_read_input_tokens", 0) or 0)
+                   + (getattr(u, "cache_creation_input_tokens", 0) or 0))
+        sortie += u.output_tokens or 0
+        if msg.stop_reason != "schema_enforcement_failed":
+            break
+        current_app.logger.warning("sortie hors schéma (%s), essai %d/%d",
+                                   modele, essai + 1, ESSAIS_SCHEMA)
+    else:
+        raise LettreErreur("Claude n'a pas réussi à rendre une réponse au bon "
+                           "format, même au second essai : réessaie.")
+
+    if msg.stop_reason == "refusal":
+        raise LettreErreur("Claude a refusé d'écrire ce texte.")
+    if msg.stop_reason == "max_tokens":
+        raise LettreErreur("La réponse de Claude a été coupée avant la fin : "
+                           "réessaie.")
+    if msg.stop_reason != "end_turn":
+        raise LettreErreur("Réponse inattendue de Claude ({}) : réessaie."
+                           .format(msg.stop_reason))
+    # Le JSON est dans le dernier bloc de texte : un bloc plus tôt peut en
+    # porter un début inachevé.
+    textes = [b.text for b in msg.content if b.type == "text"]
     try:
-        msg = client.beta.messages.create(
+        data = json.loads(textes[-1] if textes else "")
+    except ValueError:
+        raise LettreErreur("Réponse illisible de Claude : réessaie.")
+    return data, {"modele": msg.model, "entree": entree, "sortie": sortie}
+
+
+def _requete_api(client, modele, systeme, user, schema, effort):
+    """Une requête à l'API, ses erreurs dites en français."""
+    import anthropic
+    try:
+        return client.beta.messages.create(
             model=modele,
             max_tokens=16000,
             betas=BETAS,
@@ -670,25 +714,6 @@ def _appel_api(system, user, schema, effort, cache=True):
     except anthropic.APIConnectionError:
         raise LettreErreur("Claude ne répond pas : le serveur n'arrive pas à "
                            "joindre l'API. Réessaie dans un instant.")
-
-    if msg.stop_reason == "refusal":
-        raise LettreErreur("Claude a refusé d'écrire ce texte.")
-    if msg.stop_reason == "max_tokens":
-        raise LettreErreur("La réponse de Claude a été coupée avant la fin : "
-                           "réessaie.")
-    texte = next((b.text for b in msg.content if b.type == "text"), "")
-    try:
-        data = json.loads(texte)
-    except ValueError:
-        raise LettreErreur("Réponse illisible de Claude : réessaie.")
-    u = msg.usage
-    return data, {
-        "modele": msg.model,
-        "entree": ((u.input_tokens or 0)
-                   + (getattr(u, "cache_read_input_tokens", 0) or 0)
-                   + (getattr(u, "cache_creation_input_tokens", 0) or 0)),
-        "sortie": u.output_tokens or 0,
-    }
 
 
 def generer(lettre_id):

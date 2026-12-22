@@ -81,7 +81,7 @@ class ConfigTest(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     ANTHROPIC_API_KEY = "cle-de-test"
-    LETTRE_MODEL = "claude-opus-5-5"
+    LETTRE_MODEL = "claude-opus-5-6"
     LETTRE_EFFORT = "high"
     # Sans jeton d'abonnement, le moteur est l'API ; un jeton présent dans
     # l'environnement de la machine ne doit pas changer le test.
@@ -94,7 +94,7 @@ def reponse(data, stop="end_turn"):
     return SimpleNamespace(
         content=[SimpleNamespace(type="thinking", thinking=""),
                  SimpleNamespace(type="text", text=json.dumps(data))],
-        stop_reason=stop, model="claude-opus-5-5",
+        stop_reason=stop, model="claude-opus-5-6",
         usage=SimpleNamespace(input_tokens=1200, output_tokens=900,
                               cache_read_input_tokens=9000,
                               cache_creation_input_tokens=0))
@@ -178,14 +178,14 @@ class LettresTest(unittest.TestCase):
         l = self._ecrire()
         self.assertEqual(l.etat, "prete", l.erreur)
         appel = self.claude.appels[0]
-        self.assertEqual(appel["model"], "claude-opus-5-5")
+        self.assertEqual(appel["model"], "claude-opus-5-6")
         self.assertEqual(appel["betas"], ["server-side-fallback-2026-07-01"])
         self.assertEqual(appel["fallbacks"], "default")
         self.assertEqual(appel["output_config"]["effort"], "high")
         fmt = appel["output_config"]["format"]
         self.assertEqual(fmt["type"], "json_schema")
         self.assertFalse(fmt["schema"]["additionalProperties"])
-        self.assertNotIn("thinking", appel)       # toujours actif sur Opus 5.5
+        self.assertNotIn("thinking", appel)       # toujours actif sur Opus 5.6
         systeme = appel["system"][0]
         self.assertEqual(systeme["cache_control"], {"type": "ephemeral"})
 
@@ -240,6 +240,32 @@ class LettresTest(unittest.TestCase):
         l = self._ecrire_sans_reponse()
         self.assertEqual(l.etat, "erreur")
         self.assertIn("refusé", l.erreur)
+
+    def test_sortie_hors_schema_redemandee_une_fois(self):
+        # Opus 5.6 peut finir sans suivre le schéma : la réponse est jetée,
+        # la même requête repart, et la lettre arrive au second essai.
+        self.claude.reponses.append(reponse({"debut": "inachev"},
+                                            stop="schema_enforcement_failed"))
+        l = self._ecrire()
+        self.assertEqual(l.etat, "prete", l.erreur)
+        self.assertEqual(len(self.claude.appels), 2)
+        self.assertEqual(l.entreprise, "Yavin")
+
+    def test_sortie_hors_schema_deux_fois(self):
+        for _ in range(2):
+            self.claude.reponses.append(reponse({}, stop="schema_enforcement_failed"))
+        l = self._ecrire_sans_reponse()
+        self.assertEqual(l.etat, "erreur")
+        self.assertIn("bon format", l.erreur)
+        self.assertEqual(len(self.claude.appels), 2)
+
+    def test_le_json_vient_du_dernier_bloc_de_texte(self):
+        r = reponse(LETTRE)
+        r.content.insert(1, SimpleNamespace(type="text", text='{"entreprise": "Ya'))
+        self.claude.reponses.append(r)
+        l = self._ecrire_sans_reponse()
+        self.assertEqual(l.etat, "prete", l.erreur)
+        self.assertEqual(l.entreprise, "Yavin")
 
     def test_fiche_profil_absente(self):
         fiche = self.dossier / "Fiche profil - Samuel Scalbert.md"
@@ -324,8 +350,21 @@ class LettresTest(unittest.TestCase):
         self.assertEqual(l.entreprise, "Yavin")
         self.assertEqual((l.modele, l.jetons_entree, l.jetons_sortie),
                          ("claude-opus-5-5", 12003, 800))
+        self.assertNotIn("--model", cmd)          # LETTRE_MODEL_ABONNEMENT vide
         page = self.client.get("/jobs/lettres").get_data(as_text=True)
         self.assertIn("avec ton abonnement", page)
+
+    def test_abonnement_modele_demande_par_l_appel(self):
+        # Le tri des offres demande Sonnet pour ses lots, au-dessus du
+        # modèle des lettres réglé dans le .env.
+        vu = self.claude_code()
+        self.app.config["LETTRE_MODEL_ABONNEMENT"] = "opus"
+        self.addCleanup(self.app.config.update, LETTRE_MODEL_ABONNEMENT="")
+        lettres._appel("système", "demande", {"type": "object"}, "medium",
+                       modele="claude-sonnet-5-6")
+        self.assertEqual(vu["cmd"][vu["cmd"].index("--model") + 1], "claude-sonnet-5-6")
+        lettres._appel("système", "demande", {"type": "object"}, "medium")
+        self.assertEqual(vu["cmd"][vu["cmd"].index("--model") + 1], "opus")
 
     def test_abonnement_a_sa_limite(self):
         self.claude_code(sortie={"type": "result", "subtype": "success", "is_error": True,

@@ -95,8 +95,9 @@ Variables définies dans `.env` (voir [.env.example](.env.example)) :
 | `SAMSUNG_CALENDAR_ICS_URL`   | URL d'export ICS du calendrier Samsung        |
 | `JOB_SEARCH_DIR`             | Dossier du pipeline Claude cowork de recherche d'emploi (page Jobs) |
 | `ANTHROPIC_API_KEY`          | Clé de l'API Claude, pour écrire les lettres de motivation |
-| `LETTRE_MODEL`               | Modèle des lettres (`claude-opus-5-5` par défaut) |
+| `LETTRE_MODEL`               | Modèle des lettres (`claude-opus-5-6` par défaut) |
 | `LETTRE_EFFORT`              | Effort de réflexion des lettres (`high` par défaut) |
+| `TRI_OFFRES_MODEL`           | Modèle qui juge les offres lot par lot (`claude-sonnet-5-6` par défaut ; vide : celui des lettres) |
 | `CLAUDE_CODE_OAUTH_TOKEN`    | Jeton de `claude setup-token` : lettres écrites avec l'abonnement Claude |
 | `RAPPEL_SEANCE_HEURE`        | Heure du rappel quand une séance commencée n'est pas terminée (`20:00`) |
 | `DEV_API_KEY`                | Clé des récaps de session Claude Code ; vide, les routes `/api/dev` sont fermées |

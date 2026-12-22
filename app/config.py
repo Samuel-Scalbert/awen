@@ -50,7 +50,7 @@ class Config:
     # se crée dans la Claude Console (platform.claude.com) ; l'usage est facturé à part de
     # l'abonnement Claude. Vide : le bouton explique ce qui manque.
     ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-    LETTRE_MODEL = os.getenv("LETTRE_MODEL", "claude-opus-5-5")
+    LETTRE_MODEL = os.getenv("LETTRE_MODEL", "claude-opus-5-6")
     # low, medium, high, xhigh ou max : plus haut, plus soigné et plus cher.
     LETTRE_EFFORT = os.getenv("LETTRE_EFFORT", "high")
     # Ou, sans frais en plus : Claude Code avec l'abonnement Claude. Le jeton
@@ -92,6 +92,11 @@ class Config:
     # LETTRE_EFFORT_ABONNEMENT.
     TRI_OFFRES_MAX = int(os.getenv("TRI_OFFRES_MAX", "60") or 60)
     TRI_OFFRES_EFFORT = os.getenv("TRI_OFFRES_EFFORT", "medium")
+    # Le jugement des offres, lot par lot, est le travail en volume d'Awen :
+    # Sonnet 5.6 le fait bien, plus vite, et entame moins l'abonnement.
+    # Le choix des trois offres du jour et la discussion d'une offre restent
+    # sur le modèle des lettres. Vide : le modèle des lettres partout.
+    TRI_OFFRES_MODEL = os.getenv("TRI_OFFRES_MODEL", "claude-sonnet-5-6")
     GOOGLE_CALENDAR_ID = os.getenv("GOOGLE_CALENDAR_ID", "")
     GOOGLE_SERVICE_ACCOUNT_FILE = os.getenv(
         "GOOGLE_SERVICE_ACCOUNT_FILE", str(BASE_DIR / "data" / "google-agenda.json"))

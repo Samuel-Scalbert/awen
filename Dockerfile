@@ -22,8 +22,14 @@ RUN useradd --create-home --uid 1000 awen
 # (app/services/lettres.py). Installé avant le code : la couche reste en
 # cache d'un déploiement à l'autre. Pas de mise à jour automatique dans un
 # conteneur : on la fait en reconstruisant l'image.
+#
+# La version est épinglée : sans elle, la couche en cache garderait pour
+# toujours le Claude Code du premier build, et les nouveaux modèles (5.6)
+# n'y seraient jamais connus. Pour mettre Claude Code à jour : changer ce
+# numéro (celui de `claude --version` sur le PC), pousser.
+ARG CLAUDE_CODE_VERSION=2.1.355
 USER awen
-RUN curl -fsSL https://claude.ai/install.sh | bash
+RUN curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
 USER root
 ENV PATH="/home/awen/.local/bin:${PATH}" \
     DISABLE_AUTOUPDATER=1
